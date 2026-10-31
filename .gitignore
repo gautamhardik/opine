@@ -20,3 +20,7 @@ models_bert/training_config.json
 models_bert/threshold.pkl
 # Training data not needed for deployment
 data/cleaned_imdb.csv
+
+.env
+.pytest_cache/
+v/

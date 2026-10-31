@@ -3,6 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 
+const path = require('path');
 const config = require('./config');
 const v1Routes = require('./routes/v1.routes');
 const { errorHandler } = require('./middleware/errorHandler');
@@ -10,7 +11,9 @@ const { errorHandler } = require('./middleware/errorHandler');
 const app = express();
 
 // Security middleware
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: false // Allow inline scripts/styles for local frontend development
+}));
 
 // Enable CORS
 app.use(cors({
@@ -28,12 +31,21 @@ if (config.env === 'development') {
   app.use(morgan('dev'));
 }
 
+// Serve static frontend files directly
+const frontendPath = path.join(__dirname, '../../frontend');
+app.use(express.static(frontendPath));
+
 // Routes
 app.use('/api/v1', v1Routes);
 
+// Health check endpoints
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', service: 'Revio Review Intelligence Gateway' });
+});
+
 // Root endpoint for simple health check
 app.get('/', (req, res) => {
-  res.json({ message: 'The Screening Room - Backend API Gateway is running' });
+  res.json({ message: 'Revio - Review Intelligence Gateway is running' });
 });
 
 // Centralized error handling

@@ -28,15 +28,17 @@ class PredictMetadata(BaseModel):
 class OverallPrediction(BaseModel):
     label: str
     agreement: str
+    needs_human_review: Optional[bool] = False
 
 class TimingInfo(BaseModel):
     total_ms: float
 
 class PredictResponse(BaseModel):
     overall: OverallPrediction
-    models: Dict[str, ModelPrediction]
+    models: Dict[str, Any]
     timing: TimingInfo
     metadata: PredictMetadata
+    errors: Optional[List[Dict[str, str]]] = None
 
 class ModelMetadata(BaseModel):
     name: str
