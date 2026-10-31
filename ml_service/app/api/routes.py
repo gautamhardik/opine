@@ -1,6 +1,8 @@
 import time
+import logging
+import traceback
 from fastapi import APIRouter, HTTPException
-from typing import Dict, Any
+from typing import Dict, Any, List
 
 from app.schemas.prediction import (
     PredictRequest,
@@ -13,6 +15,8 @@ from app.schemas.prediction import (
 from app.services.model_loader import model_manager
 from app.services.predictor import predict_lr, predict_lstm, predict_bert
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
 MODEL_VERSIONS = ModelVersions(
@@ -22,21 +26,22 @@ MODEL_VERSIONS = ModelVersions(
 )
 
 @router.post("/predict", response_model=PredictResponse)
-async def predict(request: PredictRequest):
+def predict(request: PredictRequest):
     start_time = time.perf_counter()
     models_result = {}
     
     pos_count = 0
     neg_count = 0
     total_count = 0
-    errors = []
+    errors: List[Dict[str, str]] = []
     
     def try_predict(model_key: str, predict_fn, text: str):
         nonlocal pos_count, neg_count, total_count
         try:
             result = predict_fn(text)
             if result is None:
-                errors.append(f"{model_key}: returned None")
+                logger.warning(f"Model {model_key} returned None")
+                errors.append({"model": model_key, "error": "Inference unavailable"})
                 return
             models_result[model_key] = result
             total_count += 1
@@ -45,8 +50,8 @@ async def predict(request: PredictRequest):
             else:
                 neg_count += 1
         except Exception as e:
-            import traceback
-            errors.append(f"{model_key}: {str(e)}\n{traceback.format_exc()}")
+            logger.error(f"Error during {model_key} inference: {str(e)}\n{traceback.format_exc()}")
+            errors.append({"model": model_key, "error": "Inference unavailable"})
     
     if "lr" in request.models:
         try_predict("lr", predict_lr, request.text)
@@ -56,25 +61,40 @@ async def predict(request: PredictRequest):
         try_predict("bert", predict_bert, request.text)
         
     if total_count == 0:
-        raise HTTPException(status_code=503, detail=f"No models available: {'; '.join(errors)}")
+        error_summary = ", ".join([f"{err['model']}: {err['error']}" for err in errors])
+        raise HTTPException(status_code=503, detail=f"No models available: {error_summary}")
         
-    majority_label = "Positive" if pos_count >= neg_count else "Negative"
-    agreement = f"{max(pos_count, neg_count)}/{total_count}"
+    total_valid = pos_count + neg_count
+
+    if total_valid == 0:
+        majority_label = "Unavailable"
+    elif pos_count > neg_count:
+        majority_label = "Positive"
+    elif neg_count > pos_count:
+        majority_label = "Negative"
+    else:
+        majority_label = "Mixed / No Consensus"
+
+    agreement = f"{max(pos_count, neg_count)}/{total_valid}"
+    # Flag for Revio/TenantEase human-in-the-loop triage if negative, tied, or models disagree
+    needs_human_review = (
+        majority_label in ("Negative", "Mixed / No Consensus")
+        or max(pos_count, neg_count) < total_valid
+    )
     
     total_ms = (time.perf_counter() - start_time) * 1000
     
     return PredictResponse(
-        overall=OverallPrediction(label=majority_label, agreement=agreement),
+        overall=OverallPrediction(
+            label=majority_label,
+            agreement=agreement,
+            needs_human_review=needs_human_review
+        ),
         models=models_result,
         timing=TimingInfo(total_ms=total_ms),
-        metadata=PredictMetadata(model_versions=MODEL_VERSIONS)
-    ) if not errors else {
-        "overall": OverallPrediction(label=majority_label, agreement=agreement).model_dump(),
-        "models": {k: v.model_dump() for k, v in models_result.items()},
-        "timing": TimingInfo(total_ms=total_ms).model_dump(),
-        "metadata": PredictMetadata(model_versions=MODEL_VERSIONS).model_dump(),
-        "errors": errors,
-    }
+        metadata=PredictMetadata(model_versions=MODEL_VERSIONS),
+        errors=errors if errors else None
+    )
 
 @router.get("/health")
 async def health_check() -> Dict[str, Any]:

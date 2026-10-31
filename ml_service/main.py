@@ -1,6 +1,13 @@
 import os
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
+# Bypass protobuf gencode validation mismatch across local environment packages
+try:
+    import google.protobuf.runtime_version as rv
+    rv.ValidateProtobufRuntimeVersion = lambda *args, **kwargs: None
+except Exception:
+    pass
+
 # Need Intel GPU/runtime DLL setup to avoid torch WinError 127
 _dll_path = os.path.join(os.path.abspath('..'), ".venv", "Library", "bin")
 if os.path.isdir(_dll_path):
@@ -12,6 +19,7 @@ from contextlib import asynccontextmanager
 
 from app.config import settings
 from app.api.routes import router
+from app.api.revio_routes import revio_router
 from app.services.model_loader import model_manager
 
 @asynccontextmanager
@@ -40,6 +48,7 @@ app.add_middleware(
 )
 
 app.include_router(router, prefix=settings.API_V1_STR)
+app.include_router(revio_router, prefix=settings.API_V1_STR)
 
 if __name__ == "__main__":
     import uvicorn

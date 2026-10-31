@@ -45,9 +45,9 @@ Movie reviews make this especially visible. They're packed with mixed sentiment,
 
 | | |
 |---|---|
-| 🎭 **Three Competing Architectures** | Logistic Regression (TF-IDF), Bi-LSTM (sequential), and Fine-Tuned BERT (transformer) — running in parallel |
-| ⚡ **Real-Time Inference** | All three models respond in under 100ms total — results appear instantly |
-| 🗳️ **Majority Vote Verdict** | Consensus prediction with agreement ratio (e.g. "3/3" or "2/3") |
+| 🎭 **Three Competing Architectures** | Logistic Regression (TF-IDF), Bi-LSTM (sequential), and Fine-Tuned BERT (transformer) — running in isolated sequential inference |
+| ⚡ **Real-Time Inference** | All three models respond in ~96ms total (~2ms LR + ~22ms Bi-LSTM + ~72ms BERT) — results appear instantly |
+| 🗳️ **Majority Vote Verdict** | Consensus prediction with agreement ratio (e.g. "3/3" or "2/3") and automated human triage flagging |
 | 📊 **Confidence Visualization** | Animated progress bars showing each model's certainty score |
 | 🧠 **Per-Model Reasoning** | Natural-language explanations of *how* each architecture processed the review |
 | 🔍 **LR Explainability Panel** | Top positive and negative word extraction from TF-IDF coefficients — faithful, not fabricated |
@@ -100,13 +100,13 @@ Movie reviews make this especially visible. They're packed with mixed sentiment,
 ### Model Pipeline Architecture
 
 ```
-   Raw Review        Model-Specific         Three Parallel         Standardized
+   Raw Review        Model-Specific         Fault-Isolated         Standardized
    (Text Input)      Preprocessing          Inference Engines       Response
         │                  │                      │                     │
         ▼                  ▼                      ▼                     ▼
    ┌─────────┐     ┌─────────────┐     ┌─────────────────┐     ┌───────────┐
    │  User   │────▶│  Preprocess │────▶│  LR · LSTM · BERT│────▶│  Verdict  │
-   │  Input  │     │  (per model)│     │  (parallel)      │     │  + Cards  │
+   │  Input  │     │  (per model)│     │  (sequential)    │     │  + Triage  │
    └─────────┘     └─────────────┘     └─────────────────┘     └───────────┘
 ```
 
@@ -240,9 +240,11 @@ Balanced classes mean **accuracy, precision, recall, and F1 are all meaningful**
 
 | Model | Accuracy | Precision | Recall | F1 | Parameters | Model Size | Inference |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **Logistic Regression** | 90.15% | 90.10% | 90.20% | 90.10% | ~50K | ~1.5 MB | **2 ms** |
-| **Bi-LSTM** | 84.67% | 85.00% | 84.50% | 84.70% | ~120K | ~5 MB | 22 ms |
-| **Fine-Tuned BERT** | 91.68% | 93.32% | 89.79% | 91.52% | ~110M | ~420 MB | 72 ms |
+| **Logistic Regression** | 90.15% | 90.10% | 90.20% | 90.10% | ~50K | **12.37 MB** | **~2 ms** |
+| **Bi-LSTM** | 84.67% | 85.00% | 84.50% | 84.70% | **~6.5M+** | **78.0 MB** | ~22 ms |
+| **Fine-Tuned BERT** | 91.68% | 93.32% | 89.79% | 91.52% | **~109.5M** | **438.0 MB** | ~72 ms |
+
+> ℹ️ **Reconciliation Notes:** Model sizes match exact Git LFS / on-disk artifacts (sentiment_model.pkl 2.80 MB + 	fidf_vectorizer.pkl 9.57 MB = 12.37 MB total; est_lstm_model.keras 78.0 MB with 50,000x128 embedding matrix yielding ~6.5M+ parameters; model.safetensors 438.0 MB / 437,958,624 bytes). Inference executes sequentially with fault isolation in a single request (~96 ms total latency).
 
 </div>
 
@@ -416,6 +418,12 @@ cd ml_service && uvicorn main:app --host 0.0.0.0 --port 8000 &
 cd backend && npm start &
 npx serve frontend -p 8080
 ```
+
+### Deployment Topology & Docker
+
+> ℹ️ **Production vs Local Compose**:
+> - **Verified Production**: The root Dockerfile + supervisord.conf (exposed on port 7860) is the verified production single-container multi-process build powering the live Hugging Face Space.
+> - **Development Template**: docker-compose.yml provides an experimental multi-container development configuration (Frontend :8080, Backend :4000, ML Service :8000, PostgreSQL :5432).
 
 ### Hugging Face Spaces (Production)
 
