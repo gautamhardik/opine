@@ -24,7 +24,7 @@
                 <span class="nav-divider">|</span>
                 <a href="inside.html" class="nav-link active">Inside the Screening Room</a>
                 <span class="nav-divider">|</span>
-                <a href="https://github.com" class="nav-link" target="_blank">GitHub</a>
+                <a href="https://github.com" class="nav-link" target="_blank" rel="noopener noreferrer">GitHub</a>
             </div>
         </div>
     </nav>
@@ -166,7 +166,7 @@
                                 <!-- Populated by JS -->
                             </tbody>
                         </table>
-                        <p class="table-caption">Metrics are reported using the final evaluation performed on the held-out IMDb test dataset.</p>
+                        <p class="table-caption">Accuracy, precision, recall and F1 on the 25,000-review IMDb test split, measured with <code>scripts/evaluate_imdb.py</code>. Inference is the median time per review on this server since it started.</p>
                     </div>
                 </div>
             </div>
@@ -194,7 +194,7 @@
                             <p><strong>Dataset:</strong> IMDb Large Movie Review Dataset</p>
                             <p><strong>Authors:</strong> Andrew L. Maas et al.</p>
                             <p><strong>Institution:</strong> Stanford AI Lab</p>
-                            <p><strong>Official Source:</strong> <a href="https://ai.stanford.edu/~amaas/data/sentiment/" target="_blank">https://ai.stanford.edu/~amaas/data/sentiment/</a></p>
+                            <p><strong>Official Source:</strong> <a href="https://ai.stanford.edu/~amaas/data/sentiment/" target="_blank" rel="noopener noreferrer">https://ai.stanford.edu/~amaas/data/sentiment/</a></p>
                         </div>
                     </div>
                 </div>
@@ -227,7 +227,8 @@
                             <h4>Machine Learning</h4>
                             <ul>
                                 <li>Scikit-learn</li>
-                                <li>TensorFlow / Keras</li>
+                                <li>Keras 3 (PyTorch backend)</li>
+                                <li>PyTorch</li>
                                 <li>Hugging Face Transformers</li>
                             </ul>
                         </div>
@@ -235,8 +236,8 @@
                             <h4>Deployment</h4>
                             <ul>
                                 <li>Docker</li>
-                                <li>Render</li>
-                                <li>Neon PostgreSQL</li>
+                                <li>nginx</li>
+                                <li>Hugging Face Spaces</li>
                             </ul>
                         </div>
                     </div>
@@ -285,11 +286,7 @@
                     </div>
                     <div class="engineering-decision">
                         <h4>Why Express?</h4>
-                        <p>Express separates application logic from machine learning inference by handling validation, routing, persistence, and API orchestration.</p>
-                    </div>
-                    <div class="engineering-decision">
-                        <h4>Why PostgreSQL?</h4>
-                        <p>PostgreSQL stores prediction history and model metadata using a relational schema to demonstrate production-style persistence.</p>
+                        <p>Express separates application logic from machine learning inference by handling validation, rate limiting and a stable public API.</p>
                     </div>
                     <div class="engineering-decision">
                         <h4>Why Three Models?</h4>

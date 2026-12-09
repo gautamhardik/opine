@@ -1,0 +1,66 @@
+"""End-to-end checks with the real model files (skipped when they are not pulled from Git LFS)."""
+
+import pytest
+
+from conftest import requires_models
+
+pytestmark = requires_models
+
+
+@pytest.fixture(scope="module")
+def loaded():
+    from app.services.model_loader import model_manager
+
+    model_manager.load_all_models()
+    assert all(model_manager.models_loaded.values()), model_manager.load_errors
+    return model_manager
+
+
+POSITIVE = "An absolute delight from start to finish. Brilliant acting, a moving story and a wonderful score."
+NEGATIVE = "A tedious, badly acted mess. The plot made no sense and I was bored the whole time. Avoid it."
+
+
+@pytest.mark.parametrize("name", ["predict_lr", "predict_lstm", "predict_bert"])
+def test_clear_reviews_are_classified(loaded, name):
+    from app.services import predictor
+
+    fn = getattr(predictor, name)
+    pos, neg = fn(POSITIVE), fn(NEGATIVE)
+    assert pos.label == "Positive" and neg.label == "Negative"
+    assert 0.5 <= pos.confidence <= 1.0 and 0.5 <= neg.confidence <= 1.0
+
+
+def test_lr_explains_with_words(loaded):
+    from app.services.predictor import predict_lr
+
+    out = predict_lr(POSITIVE)
+    assert out.top_positive_words and all(isinstance(w, str) for w in out.top_positive_words)
+
+
+def test_fast_lstm_matches_keras(loaded):
+    import numpy as np
+    import torch
+
+    from app.utils.preprocessing import text_to_sequence
+
+    texts = [POSITIVE, NEGATIVE, "", "!!!", "zzzzqqq unknownword", "bad " * 400]
+    max_len = loaded.lstm_config["max_len"]
+    seqs = np.vstack([text_to_sequence(t, loaded.lstm_tokenizer, max_len) for t in texts])
+    with torch.inference_mode():
+        keras_out = np.asarray(loaded.lstm_model(seqs, training=False).detach().cpu()).reshape(-1)
+    fast_out = np.array([loaded.lstm_fast.predict_proba(s[None, :]) for s in seqs])
+    np.testing.assert_allclose(fast_out, keras_out, atol=1e-5)
+
+
+def test_metrics_include_live_model_facts(loaded):
+    from fastapi.testclient import TestClient
+
+    from main import app
+
+    with TestClient(app) as c:
+        c.post("/api/v1/predict", json={"text": POSITIVE})
+        rows = {r["modelKey"]: r for r in c.get("/api/v1/metrics").json()}
+    assert rows["lr"]["params"] == 349_459
+    assert rows["lstm"]["params"] == 6_498_945
+    assert rows["bert"]["params"] > 100_000_000
+    assert all(r["loaded"] and r["inferenceMs"] is not None for r in rows.values())

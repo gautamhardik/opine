@@ -1,0 +1,17 @@
+# Only what the image needs; see Dockerfile COPY lines.
+.git
+.github
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+.ruff_cache
+.venv
+docs
+tests
+scripts
+assets
+backend/test
+backend/.env
+**/.env
+*.md
+docker-compose.yml

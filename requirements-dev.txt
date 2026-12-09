@@ -1,0 +1,7 @@
+# Development and evaluation tools (on top of ml_service/requirements.txt and torch).
+-r ml_service/requirements.txt
+pytest==9.2.0
+httpx==0.28.1
+ruff==0.17.6
+pyarrow==26.0.1
+huggingface_hub==2.6.0

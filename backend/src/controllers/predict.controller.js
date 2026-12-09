@@ -1,30 +1,8 @@
 const mlService = require('../services/mlService');
-const dbService = require('../services/dbService');
 
 const predict = async (req, res, next) => {
   try {
-    const { text, sessionId } = req.body;
-    
-    // Call FastAPI service
-    const predictionResult = await mlService.predict(text);
-    
-    // Persist this prediction using Prisma
-    await dbService.savePrediction(sessionId, text, predictionResult);
-    
-    // Return standardized response back to frontend
-    res.json(predictionResult);
-  } catch (error) {
-    next(error);
-  }
-};
-
-const getHistory = async (req, res, next) => {
-  try {
-    const { sessionId } = req.params;
-    
-    const history = await dbService.getSessionHistory(sessionId);
-    
-    res.json({ history });
+    res.json(await mlService.predict(req.body.text));
   } catch (error) {
     next(error);
   }
@@ -32,8 +10,7 @@ const getHistory = async (req, res, next) => {
 
 const getModels = async (req, res, next) => {
   try {
-    const models = await mlService.getModels();
-    res.json(models);
+    res.json(await mlService.getModels());
   } catch (error) {
     next(error);
   }
@@ -41,43 +18,22 @@ const getModels = async (req, res, next) => {
 
 const getMetrics = async (req, res, next) => {
   try {
-    const metrics = await dbService.getModelMetrics();
-    const serializedMetrics = metrics.map(m => ({
-        ...m,
-        sizeBytes: m.sizeBytes.toString()
-    }));
-    res.json(serializedMetrics);
+    res.json(await mlService.getMetrics());
   } catch (error) {
     next(error);
   }
 };
 
-const getHealth = async (req, res, next) => {
-  try {
-    const mlHealth = await mlService.getHealth();
-    
-    res.json({
-      status: "healthy",
-      backend: true,
-      ml_service: !!mlHealth,
-      database: true,
-      models_loaded: mlHealth?.models_loaded || {
-        logistic_regression: false,
-        lstm: false,
-        bert: false
-      },
-      load_errors: mlHealth?.load_errors || {},
-      version: "1.0.0"
-    });
-  } catch (error) {
-    next(error);
-  }
+const getHealth = async (req, res) => {
+  const ml = await mlService.getHealth();
+  const healthy = ml?.status === 'healthy';
+  res.status(healthy ? 200 : 503).json({
+    status: healthy ? 'healthy' : 'degraded',
+    gateway: true,
+    ml_service: Boolean(ml),
+    models_loaded: ml?.models_loaded || { logistic_regression: false, lstm: false, bert: false },
+    version: '2.0.0',
+  });
 };
 
-module.exports = {
-  predict,
-  getHistory,
-  getModels,
-  getMetrics,
-  getHealth
-};
+module.exports = { predict, getModels, getMetrics, getHealth };

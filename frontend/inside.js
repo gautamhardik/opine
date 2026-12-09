@@ -46,15 +46,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const orderedKeys = ['lr', 'lstm', 'bert'];
             
             orderedKeys.forEach(key => {
-                const data = metrics.find(m => m.modelName === modelMapping[key].name || m.modelName.toLowerCase().includes(key));
+                const data = metrics.find(m => m.modelKey === key || m.modelName === modelMapping[key].name);
                 if (data) {
                     const row = document.createElement('tr');
                     
-                    const formatPct = (val) => val.toFixed(2) + '%';
-                    const formatMs = (val) => val + 'ms';
+                    const formatPct = (val) => (typeof val === 'number' ? val.toFixed(2) + '%' : '—');
+                    const formatMs = (val) => (typeof val === 'number' ? val.toFixed(1) + ' ms' : '—');
+                    const escapeHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({
+                        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                    })[c]);
                     
                     row.innerHTML = `
-                        <td>${data.modelName}</td>
+                        <td>${escapeHtml(data.modelName)}</td>
                         <td>${formatPct(data.accuracy)}</td>
                         <td>${formatPct(data.precision)}</td>
                         <td>${formatPct(data.recall)}</td>

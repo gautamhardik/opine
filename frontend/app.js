@@ -7,16 +7,9 @@ document.addEventListener('DOMContentLoaded', () => {
     
     const API_URL = '/api/v1/predict';
 
-    // Session Management
-    function getSessionId() {
-        let sessionId = localStorage.getItem('screening_room_session');
-        if (!sessionId) {
-            sessionId = crypto.randomUUID();
-            localStorage.setItem('screening_room_session', sessionId);
-        }
-        return sessionId;
-    }
-    const currentSessionId = getSessionId();
+    const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
 
     analyzeBtn.addEventListener('click', async () => {
         const text = reviewInput.value.trim();
@@ -44,15 +37,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({
-                    text: text,
-                    models: ['lr', 'lstm', 'bert'],
-                    sessionId: currentSessionId
-                })
+                body: JSON.stringify({ text })
             });
 
             if (!response.ok) {
-                throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+                const problem = await response.json().catch(() => ({}));
+                const detail = problem.details?.[0]?.message || problem.message;
+                throw new Error(detail || `The server returned ${response.status}.`);
             }
 
             const data = await response.json();
@@ -67,7 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         } catch (error) {
             console.error('Prediction error:', error);
-            errorMessage.textContent = 'Failed to analyze review. Ensure the ML service is running.';
+            errorMessage.textContent = error.message || 'Could not analyse the review. Please try again.';
             loadingOverlay.classList.add('hidden');
         } finally {
             analyzeBtn.disabled = false;
@@ -132,10 +123,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     <span class="card-stub">SCREENING ${index + 1}</span>
                 </div>
                 <div class="review-card-body">
-                    <p class="review-text">${review.text}</p>
+                    <p class="review-text">${escapeHtml(review.text)}</p>
                 </div>
                 <div class="review-card-footer">
-                    <span class="category-badge ${catClass}">${review.category}</span>
+                    <span class="category-badge ${catClass}">${escapeHtml(review.category)}</span>
                     <span class="difficulty-badge">${difficultyBadges[review.difficulty]}</span>
                     <button class="use-btn" data-index="${index}">Use This Review</button>
                 </div>
