@@ -1,6 +1,8 @@
 <div align="center">
 
-# The Screening Room
+<img src="frontend/favicon.svg" width="72" height="72" alt="">
+
+# opine
 
 **Three sentiment models read the same review side by side (a film, a restaurant, a product, even a tweet): TF-IDF + logistic regression, a Bi-LSTM and a fine-tuned BERT.**
 

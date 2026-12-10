@@ -86,17 +86,31 @@ export function countUp(node, target, { duration = 1200, decimals = 0, suffix = 
   requestAnimationFrame(step);
 }
 
-// Header backing: dark glass once the page scrolls over the hero, cream glass after it.
+// Header backing: a dark tint once the page scrolls over the hero, a cream one after it.
 export function stickyHeader(header, hero) {
-  // Scroll events fire at most once per frame, so the check runs directly (one rect read).
+  // One rect read, at most once per frame.
   const update = () => {
     const pastHero = hero.getBoundingClientRect().bottom <= header.offsetHeight;
     header.classList.toggle('is-scrolled', pastHero);
     header.classList.toggle('is-floating', !pastHero && window.scrollY > 24);
   };
-  window.addEventListener('scroll', update, { passive: true });
-  window.addEventListener('resize', update);
+  const onScroll = onePerFrame(update);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
   update();
+}
+
+// Scroll events can fire several times per frame; run the handler once, in the next frame.
+function onePerFrame(fn) {
+  let queued = false;
+  return () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      fn();
+    });
+  };
 }
 
 // Elements with .reveal fade up when they scroll into view.
@@ -118,11 +132,12 @@ export function revealOnScroll(root = document) {
     const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
     for (const n of [...pending]) if (atEnd || n.getBoundingClientRect().top < limit) show(n);
     if (!pending.size) {
-      window.removeEventListener('scroll', check);
-      window.removeEventListener('resize', check);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
     }
   };
-  window.addEventListener('scroll', check, { passive: true });
-  window.addEventListener('resize', check);
+  const onScroll = onePerFrame(check);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
   check();
 }

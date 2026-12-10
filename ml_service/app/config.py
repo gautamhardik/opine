@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "The Screening Room - ML Service"
+    PROJECT_NAME: str = "opine - ML Service"
     VERSION: str = "2.0.0"
     API_V1_STR: str = "/api/v1"
 
