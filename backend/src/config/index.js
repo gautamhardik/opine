@@ -27,5 +27,7 @@ module.exports = {
   rateLimit: {
     windowMs: 15 * 60 * 1000,
     max: Number(process.env.RATE_LIMIT_MAX) || 60,
+    // Looser cap for the read-only GET routes, which still call the model service.
+    readMax: Number(process.env.READ_RATE_LIMIT_MAX) || 300,
   },
 };

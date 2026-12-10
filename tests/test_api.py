@@ -1,6 +1,7 @@
 """API contract tests. The models are replaced by stubs, so these run without the model files."""
 
 import json
+import os
 
 import pytest
 from fastapi.testclient import TestClient
@@ -174,6 +175,23 @@ def test_committed_results_file_is_complete():
         c = m["confusion"]
         assert c["tp"] + c["tn"] + c["fp"] + c["fn"] == m["n"]
         assert abs(m["accuracy"] - (c["tp"] + c["tn"]) / m["n"]) < 1e-4
+
+
+def test_committed_extra_results_are_complete_and_agree_on_thresholds():
+    folder = os.path.dirname(routes.settings.RESULTS_PATH)
+    with open(routes.settings.RESULTS_PATH, encoding="utf-8") as f:
+        imdb = json.load(f)
+    for _, _, name in routes.EXTRA_TEST_SETS:
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            report = json.load(f)
+        assert report["split"] == "test", name
+        for key in ("lr", "lstm", "bert"):
+            m = report["models"][key]
+            c = m["confusion"]
+            assert m["n"] == 2000 == c["tp"] + c["tn"] + c["fp"] + c["fn"], name
+            assert abs(m["accuracy"] - (c["tp"] + c["tn"]) / m["n"]) < 1e-4, name
+            # Every report must come from the same models with the same thresholds.
+            assert m["threshold"] == imdb["models"][key]["threshold"], (name, key)
 
 
 @pytest.mark.parametrize(

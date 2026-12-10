@@ -315,7 +315,7 @@ main:has(> .results:not([hidden]), > .recent:not([hidden])) .hero:not(.hero--sho
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important; transition-duration: 0.001ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
-  .wordmark__reel { animation: none; }
+  .wordmark__reel, .eyebrow__dot, .big-reel svg, .big-reel__hole, .btn[aria-busy] .btn__icon { animation: none !important; }
 }
 
 /* ---------- How it works page ---------- */
@@ -360,6 +360,8 @@ main:has(> .results:not([hidden]), > .recent:not([hidden])) .hero:not(.hero--sho
 .seg { display: inline-flex; padding: 4px; border-radius: var(--r-pill); background: var(--sand); gap: 2px; }
 .seg button { border: 0; background: transparent; padding: 8px 16px; border-radius: var(--r-pill); font-weight: 700; font-size: 14px; cursor: pointer; color: var(--text-soft); transition: background-color 0.3s var(--ease), color 0.3s var(--ease); }
 .seg button[aria-pressed='true'] { background: var(--ink); color: var(--cream); }
+.seg button:disabled { cursor: progress; opacity: 0.6; }
+@media (pointer: coarse) { .chip, .seg button { min-height: 44px; } }
 .seg--sets { margin-top: var(--s4); flex-wrap: wrap; }
 .score__lede { color: var(--text-soft); max-width: 680px; }
 .bars { display: grid; gap: var(--s4); margin-top: var(--s5); }

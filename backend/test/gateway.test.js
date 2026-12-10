@@ -27,6 +27,7 @@ before(async () => {
   process.env.NODE_ENV = 'test';
   process.env.ML_SERVICE_URL = `http://127.0.0.1:${mlServer.address().port}`;
   process.env.RATE_LIMIT_MAX = '5';
+  process.env.READ_RATE_LIMIT_MAX = '8';
   process.env.TRUST_PROXY = '1';
   process.env.SERVE_FRONTEND = 'false';
   const { createApp } = require('../src/server');
@@ -146,6 +147,17 @@ test('proxy hops: nginx only by default, nginx plus the Space proxy on Hugging F
   assert.equal(parseTrustProxy('3'), 3);
   if (saved === undefined) delete process.env.SPACE_ID;
   else process.env.SPACE_ID = saved;
+});
+
+test('read-only routes have their own, looser rate limit', async () => {
+  const statuses = [];
+  for (let i = 0; i < 9; i += 1) {
+    const res = await fetch(`${base}/api/v1/metrics`, { headers: { 'x-forwarded-for': '203.0.113.20' } });
+    statuses.push(res.status);
+  }
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200, 200, 200, 429]);
+  const predict = await post({ text: 'Reads do not use the analysis limit.' }, { ip: '203.0.113.20' });
+  assert.equal(predict.status, 200);
 });
 
 test('invalid requests do not use up the rate limit', async () => {

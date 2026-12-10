@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ml_service"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from train_lr import domain_accuracy, load  # noqa: E402
+from train_lr import best_threshold, domain_accuracy, load  # noqa: E402
 
 from app.utils.preprocessing import preprocess_for_lstm  # noqa: E402
 
@@ -93,12 +93,6 @@ def predict(model, seqs):
     for idx, tokens, lengths, _ in batches(seqs, np.zeros(len(seqs)), 512):
         probs[idx] = torch.sigmoid(model(tokens, lengths)).numpy()
     return probs
-
-
-def best_threshold(probs, y, dom):
-    grid = np.round(np.arange(0.05, 0.96, 0.01), 2)
-    scores = [domain_accuracy(y, (probs >= t).astype(int), dom)["mean"] for t in grid]
-    return float(grid[int(np.argmax(scores))])
 
 
 def to_keras(model):

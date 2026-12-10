@@ -26,43 +26,43 @@ Paste a review of anything and the app runs it through three models that work in
 | **Bi-LSTM** ("The Sequentialist") | Reads the words in order, forwards and backwards |
 | **BERT** ("The Contextualist") | Reads every word in the context of every other word (first 128 word pieces) |
 
-You get each model's verdict, its confidence and its response time, plus a majority verdict. When the models disagree, one of them is unsure (confidence below 0.6) or one fails, the review is flagged for a human look. Confidence runs from 0.5 (right at a model's decision threshold) to 1.0 (as far from it as possible), the same scale for all three models. Text with no words the models know (emoji, numbers, non-English) is rejected instead of guessed at. Disagreements are the interesting part: sarcasm, mixed reviews and negation trip up the simpler models first.
+You get each model's verdict, its confidence and its response time, plus a majority verdict. When the models disagree, one of them is unsure (confidence below 0.6) or one fails, the review is flagged for a human look. Confidence runs from 0.5 (right at a model's decision threshold) to 1.0 (as far from it as possible), the same scale for all three models. Text with no words the models know (emoji, numbers, Chinese or Japanese script) is rejected instead of guessed at. Other languages written in the Latin alphabet are not detected: they get an English-trained guess, which is unreliable. Disagreements are the interesting part: sarcasm, mixed reviews and negation trip up the simpler models first.
 
 ## Results
 
-Accuracy on held-out test sets, with the same preprocessing and decision thresholds the app uses. IMDb is its full test split; the other three are 2,000 texts sampled (seeded) from each test split. None of these texts were used for training or for choosing settings. The numbers come from [`results/`](results/), produced by [`scripts/evaluate_imdb.py`](scripts/evaluate_imdb.py).
+Accuracy on held-out test sets, with the same preprocessing and decision thresholds the app uses. IMDb is its full test split; the other three are 2,000 texts sampled (seeded) from each test split. None of these texts were used in this round of training or for choosing settings (two caveats under [Training](#training)). The numbers come from [`results/`](results/), produced by [`scripts/evaluate_imdb.py`](scripts/evaluate_imdb.py).
 
 | Model | Films (IMDb) n=25,000 | Businesses (Yelp) n=2,000 | Products (Amazon) n=2,000 | Tweets n=2,000 | Mean |
 |---|---:|---:|---:|---:|---:|
-| Logistic regression (TF-IDF) | 88.8% | 94.2% | 88.5% | 81.0% | 88.1% |
-| Bi-LSTM | 86.5% | 92.0% | 87.9% | 75.7% | 85.5% |
+| Logistic regression (TF-IDF) | 88.8% | 93.8% | 88.6% | 80.8% | 88.0% |
+| Bi-LSTM | 86.2% | 92.0% | 88.2% | 77.7% | 86.0% |
 | BERT (fine-tuned) | 89.5% | 94.2% | 94.7% | 92.1% | 92.6% |
-| Majority vote of the three | 90.6% | 95.0% | 91.3% | 85.2% | 90.6% |
+| Majority vote of the three | 90.4% | 95.0% | 91.5% | 85.2% | 90.5% |
 | Always guessing the more common answer | 50.0% | 53.3% | 50.0% | 64.2% | |
-| All three agree | 80.3% | 87.8% | 85.2% | 70.2% | |
+| All three agree | 80.1% | 87.9% | 85.6% | 72.5% | |
 
 **Before and after multi-domain training.** The first versions of the models were trained on film reviews only (their results are kept in [`results/imdb_only_models/`](results/imdb_only_models/)). Same test sets, old → new:
 
 | Model | Films (IMDb) | Businesses (Yelp) | Products (Amazon) | Tweets | Mean |
 |---|---:|---:|---:|---:|---:|
-| Logistic regression (TF-IDF) | 89.2% → 88.8% | 86.0% → 94.2% | 82.7% → 88.5% | 63.9% → 81.0% | 80.4% → 88.1% |
-| Bi-LSTM | 82.8% → 86.5% | 77.2% → 92.0% | 76.5% → 87.9% | 49.7% → 75.7% | 71.6% → 85.5% |
+| Logistic regression (TF-IDF) | 89.2% → 88.8% | 86.0% → 93.8% | 82.7% → 88.6% | 63.9% → 80.8% | 80.4% → 88.0% |
+| Bi-LSTM | 82.8% → 86.2% | 77.2% → 92.0% | 76.5% → 88.2% | 49.7% → 77.7% | 71.6% → 86.0% |
 | BERT (fine-tuned) | 87.2% → 89.5% | 87.4% → 94.2% | 90.3% → 94.7% | 78.2% → 92.1% | 85.8% → 92.6% |
-| Majority vote | 89.2% → 90.6% | 86.9% → 95.0% | 85.6% → 91.3% | 65.5% → 85.2% | 81.8% → 90.6% |
+| Majority vote | 89.2% → 90.4% | 86.9% → 95.0% | 85.6% → 91.5% | 65.5% → 85.2% | 81.8% → 90.5% |
 
 **Film reviews in detail** (IMDb test split, 25,000 reviews, half positive):
 
 | Model | Accuracy | Precision | Recall | F1 | Threshold |
 |---|---:|---:|---:|---:|---:|
-| Logistic regression (TF-IDF) | 88.83% | 89.51% | 87.96% | 88.73% | 0.50 |
-| Bi-LSTM | 86.48% | 86.60% | 86.30% | 86.45% | 0.26 |
+| Logistic regression (TF-IDF) | 88.82% | 89.15% | 88.39% | 88.77% | 0.49 |
+| Bi-LSTM | 86.20% | 88.39% | 83.34% | 85.79% | 0.36 |
 | BERT (fine-tuned) | 89.54% | 87.91% | 91.70% | 89.77% | 0.46 |
-| Majority vote of the three | 90.58% | 90.56% | 90.61% | 90.58% | – |
+| Majority vote of the three | 90.44% | 90.90% | 89.89% | 90.39% | – |
 
 Notes:
 
 - With 2,000 texts per set, differences of 1–2 points are within noise. The IMDb figures (25,000 reviews) are tighter.
-- The tweet test set is unbalanced (64% negative after removing neutral tweets), so compare against the 64.2% you would get by always answering "negative". Tweets are still the hardest case for the two simpler models: they call too many negative tweets positive.
+- The tweet test set is unbalanced (64% negative after removing neutral tweets), so compare against the 64.2% you would get by always answering "negative". Tweets are still the hardest case for the two simpler models: they call too many negative tweets positive. Thresholds are chosen by balanced accuracy (below), so the validation split's own mix (72% positive, against 63% negative in the test split) does not pull them; switching to that rule moved the Bi-LSTM from 75.7% to 77.7% on tweets and changed the other two models by less than half a point.
 - BERT reads only the first 128 word pieces. IMDb test reviews average about 230 words, so long reviews are cut short.
 - 295 of the 25,000 IMDb test reviews (1.2%) are longer than the app's 5,000-character limit. They are included above; the app would ask for a shorter text.
 - Earlier versions of this README quoted higher figures that no result file supported. The tables above replace them.
@@ -77,7 +77,7 @@ python scripts/evaluate_imdb.py --dataset tweets --limit 2000 --out results/twee
 
 ## Training
 
-All three models were retrained on four kinds of text, using only each dataset's **train** split. The test sets above were never used for training or for choosing settings.
+All three models were retrained on four kinds of text, using only each dataset's **train** split. The test sets above were not used for training or for choosing settings, with two caveats: BERT started from an earlier IMDb fine-tune whose training data was not recorded (it may have included the IMDb validation slice used here to pick BERT's threshold), and 123 of the 25,000 IMDb test reviews also appear word for word in the IMDb training sample (Yelp: 1 of 38,000 test texts; Amazon and tweets: none). They were not removed; at 0.5% of IMDb they move its figures by at most about half a point.
 
 | Domain | Source | Training texts | Validation texts |
 |---|---|---:|---:|
@@ -86,7 +86,7 @@ All three models were retrained on four kinds of text, using only each dataset's
 | Product reviews | Amazon polarity, first train shard (title + text) | 25,000 | 2,000 |
 | Tweets | TweetEval sentiment, neutral removed | 14,186 | 1,131 (its validation split) |
 
-Each domain is balanced half positive, half negative. Validation texts are used only to pick the decision threshold (and, for logistic regression, `C`), by mean accuracy over the four domains.
+Each domain is balanced half positive, half negative. Validation texts are used only to pick settings: `C` for logistic regression and the epoch for the Bi-LSTM and BERT by mean accuracy over the four domains, and each model's decision threshold by mean *balanced* accuracy (the average of the recall on positive and on negative texts) over the four domains. Balanced accuracy keeps the threshold from following how unbalanced a validation split happens to be. [`scripts/tune_thresholds.py`](scripts/tune_thresholds.py) applies that rule to saved validation probabilities.
 
 ```bash
 python scripts/build_training_data.py --out build/training
@@ -94,6 +94,9 @@ python scripts/train_lr.py   --data build/training --out build/candidate
 python scripts/train_lstm.py --data build/training --out build/candidate
 python scripts/train_bert.py --data build/training --out build/candidate --per-domain 25000 --batch-size 32 --epochs 2   # GPU recommended
 python scripts/evaluate_imdb.py --models-root build/candidate --dataset tweets --limit 2000
+# Re-tune thresholds without retraining: save validation probabilities, then pick and install
+python scripts/evaluate_imdb.py --parquet build/training/val.parquet --save-probs build/probs
+python scripts/tune_thresholds.py --data build/training --probs build/probs --install
 ```
 
 - The Bi-LSTM trains in PyTorch on packed sequences and is then copied into the same Keras architecture the app loads; the script checks that the app's serving path gives the same output.
@@ -126,7 +129,7 @@ flowchart LR
 ```
 
 - **nginx** serves the static frontend and adds security headers. It is the only port exposed.
-- **Express gateway** (`backend/`) is the public API: it validates input (10–5,000 characters), rate-limits each visitor (60 analyses per 15 minutes), and turns internal failures into plain messages.
+- **Express gateway** (`backend/`) is the public API: it validates input (10–5,000 characters), rate-limits each visitor (60 analyses and 300 status or metrics requests per 15 minutes), and turns internal failures into plain messages.
 - **Model service** (`ml_service/`) loads the three models once at startup and runs them. It is reachable only from inside the container.
 - **supervisord** runs all three processes in one container, as a non-root user, so the same image runs locally and on Hugging Face Spaces.
 

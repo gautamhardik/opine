@@ -116,6 +116,7 @@ submitBtn.disabled = false; // enabled only once this script runs, so the form n
 
 let statusTimer;
 let busy = false;
+let focusTimer;
 const srStatus = $('#srStatus');
 const announce = (msg) => {
   srStatus.textContent = '';
@@ -146,7 +147,8 @@ form.addEventListener('submit', async (e) => {
     return;
   }
   if (text.length > MAX_CHARS) {
-    errorBox.textContent = `That is ${fmt.format(text.length - MAX_CHARS)} characters over the 5,000 limit.`;
+    const over = text.length - MAX_CHARS;
+    errorBox.textContent = `That is ${fmt.format(over)} ${over === 1 ? 'character' : 'characters'} over the 5,000 limit.`;
     return;
   }
 
@@ -178,9 +180,12 @@ form.addEventListener('submit', async (e) => {
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       const wait = Number(res.headers.get('retry-after'));
-      if (res.status === 429) throw new Error(`Too many reviews at once. Try again in ${wait > 0 ? `${wait} seconds` : 'a minute'}.`);
+      if (res.status === 429) throw new Error(`Too many reviews at once. Try again in ${wait > 90 ? `${Math.ceil(wait / 60)} minutes` : wait > 0 ? `${wait} seconds` : 'a minute'}.`);
       const msg = body.details?.[0]?.message || body.message;
       throw new Error(msg || `The critics could not be reached (error ${res.status}).`);
+    }
+    if (!body.models || !Object.keys(body.models).length) {
+      throw new Error('The critics did not send back a verdict. Try again in a moment.');
     }
     // Let the reel spin for a beat even when the answer is instant.
     await sleep(Math.max(0, 900 - (performance.now() - started)));
@@ -271,7 +276,7 @@ function criticCard(key, data, majority, i) {
   const neg = data.top_negative_words || [];
   if (pos.length || neg.length) {
     card.append(
-      el('div', { class: 'words', 'aria-label': 'Most influential words' }, [
+      el('div', { class: 'words', role: 'group', 'aria-label': 'Most influential words' }, [
         ...pos.slice(0, 4).map((w) => el('span', { class: 'word is-positive', text: w })),
         ...neg.slice(0, 4).map((w) => el('span', { class: 'word is-negative', text: w })),
       ]),
@@ -294,7 +299,8 @@ function escapeRegExp(s) {
 }
 
 // Mark where the TF-IDF model's strongest words appear in the user's own text.
-// Its features are lemmatised and lower-case ("movie" for "movies"), so match word starts.
+// Its features are lemmatised and lower-case ("movie" for "movies"), so allow common endings,
+// but not any letters ("not" must not mark "notebook").
 function annotate(text, lr) {
   const box = $('#annotated');
   const quote = $('#annotatedText');
@@ -307,7 +313,7 @@ function annotate(text, lr) {
     return;
   }
   const words = [...tone.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp);
-  const re = new RegExp(`\\b(${words.join('|')})[a-z]*`, 'gi');
+  const re = new RegExp(`\\b(${words.join('|')})(?:s|es|d|ed|ing|ly|er|ers|ness)?\\b`, 'gi');
   const frag = document.createDocumentFragment();
   let last = 0;
   let n = 0;
@@ -389,7 +395,8 @@ function showResult(text, data, { scroll } = {}) {
 
   if (scroll) {
     results.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
-    setTimeout(() => results.focus({ preventScroll: true }), 700);
+    clearTimeout(focusTimer);
+    focusTimer = setTimeout(() => results.focus({ preventScroll: true }), 700);
   }
 }
 
@@ -441,6 +448,7 @@ function renderRecent() {
         el('p', { class: 'stub__text', text: r.text }),
       );
       stub.addEventListener('click', () => {
+        if (busy) return;
         input.value = r.text;
         updateCounter();
         showResult(r.text, r.data, { scroll: true });

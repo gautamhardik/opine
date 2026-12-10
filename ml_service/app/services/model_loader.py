@@ -5,6 +5,7 @@ Keras loading can run code, so never point these paths at files you did not
 produce yourself.
 """
 
+import json
 import logging
 import os
 import pickle
@@ -37,6 +38,7 @@ class ModelManager:
         self.bert_model = None
         self.bert_tokenizer = None
         self.bert_threshold = 0.5
+        self.lr_threshold = 0.5
 
     def load_all_models(self) -> None:
         with self._lock:
@@ -51,6 +53,10 @@ class ModelManager:
             self.lr_model = joblib.load(os.path.join(settings.MODELS_ML_DIR, "sentiment_model.pkl"))
             if not hasattr(self.lr_model, "multi_class"):
                 self.lr_model.multi_class = "ovr"
+            info_path = os.path.join(settings.MODELS_ML_DIR, "training.json")
+            if os.path.exists(info_path):
+                with open(info_path, encoding="utf-8") as f:
+                    self.lr_threshold = float(json.load(f).get("threshold", 0.5))
             from app.services.explainer import _feature_names
 
             _feature_names(self.lr_vectorizer)  # build the vocabulary lookup at startup
