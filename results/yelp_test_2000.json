@@ -1,0 +1,70 @@
+{
+  "dataset": "fancyzhx/yelp_polarity (Zhang et al., 2015): Yelp business reviews",
+  "split": "test",
+  "n_reviews": 2000,
+  "sampled": true,
+  "majority_class_accuracy": 0.533,
+  "keras_backend": "torch",
+  "models_root": ".",
+  "models": {
+    "lr": {
+      "n": 2000,
+      "accuracy": 0.9415,
+      "precision": 0.9388,
+      "recall": 0.9358,
+      "f1": 0.9373,
+      "confusion": {
+        "tp": 874,
+        "tn": 1009,
+        "fp": 57,
+        "fn": 60
+      },
+      "threshold": 0.5,
+      "seconds": 5.7
+    },
+    "lstm": {
+      "n": 2000,
+      "accuracy": 0.92,
+      "precision": 0.8998,
+      "recall": 0.9325,
+      "f1": 0.9159,
+      "confusion": {
+        "tp": 871,
+        "tn": 969,
+        "fp": 97,
+        "fn": 63
+      },
+      "threshold": 0.26,
+      "seconds": 13.0
+    },
+    "bert": {
+      "n": 2000,
+      "accuracy": 0.9415,
+      "precision": 0.9323,
+      "recall": 0.9433,
+      "f1": 0.9377,
+      "confusion": {
+        "tp": 881,
+        "tn": 1002,
+        "fp": 64,
+        "fn": 53
+      },
+      "threshold": 0.46,
+      "seconds": 18.8
+    }
+  },
+  "majority_vote": {
+    "n": 2000,
+    "accuracy": 0.9505,
+    "precision": 0.9418,
+    "recall": 0.9529,
+    "f1": 0.9473,
+    "confusion": {
+      "tp": 890,
+      "tn": 1011,
+      "fp": 55,
+      "fn": 44
+    }
+  },
+  "all_three_agree": 0.8785
+}

@@ -8,6 +8,6 @@ const router = express.Router();
 router.get('/health', getHealth);
 router.get('/models', getModels);
 router.get('/metrics', getMetrics);
-router.post('/predict', apiLimiter, validate(predictSchema), predict);
+router.post('/predict', validate(predictSchema), apiLimiter, predict);
 
 module.exports = router;

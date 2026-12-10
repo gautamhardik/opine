@@ -12,6 +12,7 @@ fakeMl.get('/api/v1/metrics', (req, res) => res.json([{ modelKey: 'lr', accuracy
 fakeMl.post('/api/v1/predict', (req, res) => {
   if (mode === 'loading') return res.status(503).json({ detail: 'No models available' });
   if (mode === 'invalid') return res.status(422).json({ detail: [{ msg: 'bad' }] });
+  if (mode === 'unknown') return res.status(422).json({ detail: 'no_known_words' });
   return res.json({ overall: { label: 'Positive' }, echo: req.body });
 });
 
@@ -82,6 +83,11 @@ test('model service errors map to safe messages', async () => {
   res = await post({ text: 'Upstream validation review.' });
   assert.equal(res.status, 400);
   assert.doesNotMatch(JSON.stringify(await res.json()), /object Object|127\.0\.0\.1/);
+
+  mode = 'unknown';
+  res = await post({ text: '日本語の映画です。とても' });
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).message, /English only/);
   mode = 'ok';
 });
 
@@ -108,4 +114,43 @@ test('unknown routes are 404 JSON and no framework header leaks', async () => {
   assert.equal(res.status, 404);
   assert.equal(res.headers.get('x-powered-by'), null);
   assert.equal((await res.json()).error, 'Not Found');
+});
+
+test('loading state tells the client when to retry', async () => {
+  mode = 'loading';
+  const res = await post({ text: 'Retry header review.' });
+  assert.equal(res.status, 503);
+  assert.equal(res.headers.get('retry-after'), '10');
+  assert.equal((await res.json()).error, 'Service Unavailable');
+  mode = 'ok';
+});
+
+test('model service not listening yet is reported as loading, not unavailable', () => {
+  const { toUpstreamError } = require('../src/services/mlService');
+  for (const code of ['ECONNREFUSED', 'ECONNRESET']) {
+    const err = toUpstreamError({ code }, 'predict');
+    assert.equal(err.status, 503);
+    assert.match(err.message, /still loading/);
+  }
+  assert.equal(toUpstreamError({ code: 'ECONNABORTED' }, 'predict').status, 504);
+  assert.equal(toUpstreamError({ code: 'ENOTFOUND' }, 'predict').status, 502);
+});
+
+test('proxy hops: nginx only by default, nginx plus the Space proxy on Hugging Face', () => {
+  const { parseTrustProxy } = require('../src/config');
+  const saved = process.env.SPACE_ID;
+  delete process.env.SPACE_ID;
+  assert.equal(parseTrustProxy(undefined), 1);
+  process.env.SPACE_ID = 'someone/some-space';
+  assert.equal(parseTrustProxy(undefined), 2);
+  assert.equal(parseTrustProxy('3'), 3);
+  if (saved === undefined) delete process.env.SPACE_ID;
+  else process.env.SPACE_ID = saved;
+});
+
+test('invalid requests do not use up the rate limit', async () => {
+  for (let i = 0; i < 8; i += 1) {
+    assert.equal((await post({ text: 'short' }, { ip: '203.0.113.50' })).status, 400);
+  }
+  assert.equal((await post({ text: 'A valid review after bad ones.' }, { ip: '203.0.113.50' })).status, 200);
 });

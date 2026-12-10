@@ -17,7 +17,7 @@ from app.schemas.prediction import (
     TimingInfo,
 )
 from app.services.model_loader import model_manager
-from app.services.predictor import median_latency_ms, predict_bert, predict_lr, predict_lstm
+from app.services.predictor import has_known_words, median_latency_ms, predict_bert, predict_lr, predict_lstm
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,9 @@ MODEL_VERSIONS = ModelVersions(lr="1.0.0", lstm="1.0.0", bert="1.0.0")
 PREDICTORS = {"lr": predict_lr, "lstm": predict_lstm, "bert": predict_bert}
 DISPLAY_NAMES = {"lr": "Logistic Regression", "lstm": "Bi-LSTM", "bert": "BERT"}
 LOADED_KEYS = {"lr": "logistic_regression", "lstm": "lstm", "bert": "bert"}
+# Below this confidence (0.5 = at the decision threshold, 1.0 = as far from it as possible)
+# a verdict is treated as unsure.
+LOW_CONFIDENCE = 0.6
 
 
 @router.post("/predict", response_model=PredictResponse)
@@ -34,6 +37,9 @@ def predict(request: PredictRequest):
     start = time.perf_counter()
     results: Dict[str, Any] = {}
     errors: List[Dict[str, str]] = []
+
+    if not has_known_words(request.text):
+        raise HTTPException(status_code=422, detail="no_known_words")
 
     for key in request.models:
         try:
@@ -58,8 +64,10 @@ def predict(request: PredictRequest):
         overall=OverallPrediction(
             label=label,
             agreement=f"{max(pos, neg)}/{len(results)}",
-            # Worth a human look when the verdict is negative or the models disagree.
-            needs_human_review=label != "Positive" or min(pos, neg) > 0,
+            # Worth a human look when the models disagree, one of them failed, or one is unsure.
+            needs_human_review=min(pos, neg) > 0
+            or bool(errors)
+            or any(r.confidence < LOW_CONFIDENCE for r in results.values()),
         ),
         models=results,
         timing=TimingInfo(total_ms=(time.perf_counter() - start) * 1000),
@@ -72,7 +80,7 @@ def predict(request: PredictRequest):
 def health_check() -> Dict[str, Any]:
     loaded = model_manager.models_loaded
     return {
-        "status": "healthy" if any(loaded.values()) else "degraded",
+        "status": "healthy" if all(loaded.values()) else "degraded",
         "models_loaded": dict(loaded),
         "load_errors": {k: "failed to load" for k in model_manager.load_errors},
         "version": settings.VERSION,
@@ -136,9 +144,43 @@ def _static_model_facts() -> Dict[str, Dict[str, Any]]:
     return facts
 
 
+# Other kinds of text, measured with scripts/evaluate_imdb.py and stored next to RESULTS_PATH.
+# A missing file is skipped.
+EXTRA_TEST_SETS = (
+    ("restaurants", "Restaurant reviews (Yelp)", "yelp_test_2000.json"),
+    ("products", "Product reviews (Amazon)", "amazon_test_2000.json"),
+    ("tweets", "Tweets", "tweets_test_2000.json"),
+)
+
+
+def _test_set(key: str, label: str, report: Dict[str, Any], model_key: str) -> Dict[str, Any] | None:
+    m = report.get("models", {}).get(model_key)
+    if not m:
+        return None
+    return {
+        "key": key,
+        "label": label,
+        "n": m["n"],
+        "baseline": round(report.get("majority_class_accuracy", 0.5) * 100, 2),
+        **{k: round(m[k] * 100, 2) for k in ("accuracy", "precision", "recall", "f1")},
+    }
+
+
+def _extra_reports() -> List[tuple]:
+    folder = os.path.dirname(settings.RESULTS_PATH)
+    reports = []
+    for key, label, name in EXTRA_TEST_SETS:
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                reports.append((key, label, json.load(f)))
+        except (OSError, ValueError):
+            continue
+    return reports
+
+
 @router.get("/metrics")
 def get_metrics() -> List[Dict[str, Any]]:
-    """Accuracy on the IMDb test set (from results/imdb_test.json) plus live facts."""
+    """Accuracy on the IMDb test set (results/imdb_test.json) and other test sets, plus live facts."""
     try:
         with open(settings.RESULTS_PATH, encoding="utf-8") as f:
             report = json.load(f)
@@ -147,6 +189,16 @@ def get_metrics() -> List[Dict[str, Any]]:
         raise HTTPException(status_code=503, detail="Evaluation results unavailable") from err
 
     facts = _static_model_facts() if any(model_manager.models_loaded.values()) else {}
+    try:
+        return _metric_rows(report, facts, _extra_reports())
+    except (KeyError, TypeError, AttributeError) as err:
+        logger.exception("Malformed %s", settings.RESULTS_PATH)
+        raise HTTPException(status_code=503, detail="Evaluation results unavailable") from err
+
+
+def _metric_rows(
+    report: Dict[str, Any], facts: Dict[str, Dict[str, Any]], extra: List[tuple] = ()
+) -> List[Dict[str, Any]]:
     rows = []
     for key, name in DISPLAY_NAMES.items():
         m = report.get("models", {}).get(key)
@@ -167,4 +219,11 @@ def get_metrics() -> List[Dict[str, Any]]:
                 **facts.get(key, {}),
             }
         )
+        sets = [_test_set("films", "Film reviews (IMDb)", report, key)]
+        for set_key, label, other in extra:
+            try:
+                sets.append(_test_set(set_key, label, other, key))
+            except (KeyError, TypeError, AttributeError):
+                logger.warning("Skipping malformed %s results", set_key)
+        rows[-1]["testSets"] = [t for t in sets if t]
     return rows

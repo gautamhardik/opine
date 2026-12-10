@@ -1,0 +1,70 @@
+{
+  "dataset": "fancyzhx/amazon_polarity (Zhang et al., 2015): Amazon product reviews, title + body",
+  "split": "test",
+  "n_reviews": 2000,
+  "sampled": true,
+  "majority_class_accuracy": 0.5,
+  "keras_backend": "torch",
+  "models_root": ".",
+  "models": {
+    "lr": {
+      "n": 2000,
+      "accuracy": 0.8855,
+      "precision": 0.8867,
+      "recall": 0.884,
+      "f1": 0.8853,
+      "confusion": {
+        "tp": 884,
+        "tn": 887,
+        "fp": 113,
+        "fn": 116
+      },
+      "threshold": 0.5,
+      "seconds": 5.1
+    },
+    "lstm": {
+      "n": 2000,
+      "accuracy": 0.8795,
+      "precision": 0.8597,
+      "recall": 0.907,
+      "f1": 0.8827,
+      "confusion": {
+        "tp": 907,
+        "tn": 852,
+        "fp": 148,
+        "fn": 93
+      },
+      "threshold": 0.26,
+      "seconds": 12.5
+    },
+    "bert": {
+      "n": 2000,
+      "accuracy": 0.947,
+      "precision": 0.9417,
+      "recall": 0.953,
+      "f1": 0.9473,
+      "confusion": {
+        "tp": 953,
+        "tn": 941,
+        "fp": 59,
+        "fn": 47
+      },
+      "threshold": 0.46,
+      "seconds": 19.5
+    }
+  },
+  "majority_vote": {
+    "n": 2000,
+    "accuracy": 0.9135,
+    "precision": 0.9074,
+    "recall": 0.921,
+    "f1": 0.9141,
+    "confusion": {
+      "tp": 921,
+      "tn": 906,
+      "fp": 94,
+      "fn": 79
+    }
+  },
+  "all_three_agree": 0.8525
+}

@@ -8,12 +8,14 @@ from fastapi.testclient import TestClient
 from app.api import routes
 from app.config import settings
 from app.schemas.prediction import ModelPrediction
+from app.services import predictor
+from app.services.model_loader import model_manager
 from main import app
 
 
-def _stub(label: str):
+def _stub(label: str, confidence: float = 0.9):
     def fn(text: str, record: bool = True):
-        return ModelPrediction(name="stub", label=label, confidence=0.9, latency_ms=1.0, reasoning="stub")
+        return ModelPrediction(name="stub", label=label, confidence=confidence, latency_ms=1.0, reasoning="stub")
 
     return fn
 
@@ -24,6 +26,11 @@ def _broken(text: str, record: bool = True):
 
 @pytest.fixture
 def client(monkeypatch):
+    # Independent of whether another test module loaded the real models.
+    monkeypatch.setattr(model_manager, "models_loaded", {"logistic_regression": False, "lstm": False, "bert": False})
+    routes._static_model_facts.cache_clear()
+    for history in predictor._LATENCIES.values():
+        history.clear()
     monkeypatch.setattr(
         routes, "PREDICTORS", {"lr": _stub("Positive"), "lstm": _stub("Positive"), "bert": _stub("Negative")}
     )
@@ -118,8 +125,33 @@ def test_metrics_come_from_results_file(client, monkeypatch, tmp_path):
             "evaluatedOn": "stanfordnlp/imdb test split, n=10",
             "inferenceMs": None,
             "loaded": False,
+            "testSets": [
+                {
+                    "key": "films",
+                    "label": "Film reviews (IMDb)",
+                    "n": 10,
+                    "baseline": 50.0,
+                    "accuracy": 90.0,
+                    "precision": 80.0,
+                    "recall": 70.0,
+                    "f1": 75.0,
+                }
+            ],
         }
     ]
+
+
+def test_metrics_include_other_test_sets(client, monkeypatch, tmp_path):
+    def report(acc):
+        m = {"n": 20, "accuracy": acc, "precision": 0.5, "recall": 0.5, "f1": 0.5, "threshold": 0.5}
+        return {"dataset": "x", "split": "test", "majority_class_accuracy": 0.64, "models": {"lr": m}}
+
+    (tmp_path / "imdb_test.json").write_text(json.dumps(report(0.9)), encoding="utf-8")
+    (tmp_path / "tweets_test_2000.json").write_text(json.dumps(report(0.7)), encoding="utf-8")
+    (tmp_path / "yelp_test_2000.json").write_text("{not json", encoding="utf-8")
+    monkeypatch.setattr(settings, "RESULTS_PATH", str(tmp_path / "imdb_test.json"))
+    sets = client.get("/api/v1/metrics").json()[0]["testSets"]
+    assert [(t["key"], t["accuracy"], t["baseline"]) for t in sets] == [("films", 90.0, 64.0), ("tweets", 70.0, 64.0)]
 
 
 def test_metrics_missing_file_is_503(client, monkeypatch, tmp_path):
@@ -167,3 +199,49 @@ def test_cpu_quota_reads_cgroup_limits(monkeypatch, files, expected):
 
     monkeypatch.setattr(main, "open", fake_open, raising=False)
     assert main._cpu_quota() == expected
+
+
+def test_unanimous_confident_verdict_needs_no_review(client, monkeypatch):
+    monkeypatch.setattr(routes, "PREDICTORS", {k: _stub("Negative") for k in ("lr", "lstm", "bert")})
+    body = client.post("/api/v1/predict", json={"text": "Dull, long and badly acted."}).json()
+    assert body["overall"] == {"label": "Negative", "agreement": "3/3", "needs_human_review": False}
+
+
+def test_unsure_or_failed_model_needs_review(client, monkeypatch):
+    monkeypatch.setattr(routes, "PREDICTORS", {"lr": _stub("Positive"), "lstm": _stub("Positive", 0.55)})
+    r = client.post("/api/v1/predict", json={"text": "It was fine, I suppose.", "models": ["lr", "lstm"]})
+    assert r.json()["overall"]["needs_human_review"] is True
+    monkeypatch.setattr(routes, "PREDICTORS", {"lr": _stub("Positive"), "lstm": _broken})
+    r = client.post("/api/v1/predict", json={"text": "It was fine, I suppose.", "models": ["lr", "lstm"]})
+    assert r.json()["overall"] == {"label": "Positive", "agreement": "1/1", "needs_human_review": True}
+
+
+def test_text_without_known_words_is_rejected(client, monkeypatch):
+    monkeypatch.setattr(routes, "has_known_words", lambda text: False)
+    r = client.post("/api/v1/predict", json={"text": "!!!!!!!!!!"})
+    assert r.status_code == 422
+    assert r.json()["detail"] == "no_known_words"
+
+
+def test_validation_errors_do_not_echo_the_text(client):
+    long_text = "word " * 1200
+    r = client.post("/api/v1/predict", json={"text": long_text})
+    assert r.status_code == 422
+    assert "word word" not in r.text
+    # A lone surrogate escape is valid JSON but not valid text; it must not crash the error handler.
+    r = client.post(
+        "/api/v1/predict", content=b'{"text": "bad \ud800 movie review"}', headers={"content-type": "application/json"}
+    )
+    assert r.status_code in (200, 422)
+
+
+def test_health_is_degraded_unless_all_models_loaded(client, monkeypatch):
+    monkeypatch.setattr(model_manager, "models_loaded", {"logistic_regression": True, "lstm": False, "bert": True})
+    assert client.get("/api/v1/health").json()["status"] == "degraded"
+
+
+def test_malformed_results_file_is_503(client, monkeypatch, tmp_path):
+    path = tmp_path / "r.json"
+    path.write_text(json.dumps({"models": {"lr": {"accuracy": 0.9}}}), encoding="utf-8")
+    monkeypatch.setattr(settings, "RESULTS_PATH", str(path))
+    assert client.get("/api/v1/metrics").status_code == 503

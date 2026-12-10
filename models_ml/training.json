@@ -1,0 +1,12 @@
+{
+  "C": 4.0,
+  "features": 400000,
+  "train_texts": 87186,
+  "val_accuracy": {
+    "amazon": 0.9015,
+    "imdb": 0.9025,
+    "tweets": 0.8426,
+    "yelp": 0.929,
+    "mean": 0.8939
+  }
+}
