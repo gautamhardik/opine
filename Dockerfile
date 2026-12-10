@@ -1,4 +1,4 @@
-# The Screening Room: one container with nginx (static site + reverse proxy),
+# opine: one container with nginx (static site + reverse proxy),
 # the Express gateway and the Python model service, run by supervisord.
 # Port 7860 (the Hugging Face Spaces default). Runs as an unprivileged user.
 

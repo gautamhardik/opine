@@ -1,8 +1,8 @@
 {
-  "name": "screening-room-gateway",
+  "name": "opine-gateway",
   "version": "2.0.0",
   "private": true,
-  "description": "API gateway for The Screening Room: validation, rate limiting and a stable API in front of the model service",
+  "description": "API gateway for opine: validation, rate limiting and a stable API in front of the model service",
   "main": "src/server.js",
   "license": "MIT",
   "engines": {

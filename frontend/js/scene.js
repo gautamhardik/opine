@@ -161,7 +161,8 @@ export function createScene(canvas, { onFallback, avoid, onLayout } = {}) {
     onFallback?.();
     return null;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  // 1.5x is sharp enough for a soft, moving scene and draws ~27% fewer pixels than 1.75x.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;
@@ -478,10 +479,14 @@ export function createScene(canvas, { onFallback, avoid, onLayout } = {}) {
   let running = false;
   let last = performance.now();
   let elapsed = 0;
-  const io = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    if (visible) start();
-  });
+  // Stop drawing once less than a fifth of the stage is on screen (the reel is out of view by then).
+  const io = new IntersectionObserver(
+    ([entry]) => {
+      visible = entry.isIntersecting && entry.intersectionRatio >= 0.2;
+      if (visible) start();
+    },
+    { threshold: [0, 0.2, 0.4] },
+  );
   io.observe(canvas);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) start();

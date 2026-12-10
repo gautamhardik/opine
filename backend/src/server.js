@@ -23,7 +23,7 @@ const createApp = () => {
   }
 
   app.use('/api/v1', v1Routes);
-  app.get('/health', (req, res) => res.json({ status: 'ok', service: 'screening-room-gateway' }));
+  app.get('/health', (req, res) => res.json({ status: 'ok', service: 'opine-gateway' }));
 
   // Local development without nginx: serve the frontend from the same origin.
   if (config.serveFrontend) {

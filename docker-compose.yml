@@ -3,7 +3,7 @@
 services:
   app:
     build: .
-    image: screening-room:latest
+    image: opine:latest
     ports:
       - "7860:7860"
     restart: unless-stopped
