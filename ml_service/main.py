@@ -38,7 +38,9 @@ for _var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 import logging  # noqa: E402
 from contextlib import asynccontextmanager  # noqa: E402
 
-from fastapi import FastAPI  # noqa: E402
+from fastapi import FastAPI, Request  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
 
 from app.api.routes import router  # noqa: E402
 from app.config import settings  # noqa: E402
@@ -68,3 +70,10 @@ app = FastAPI(
     openapi_url=None,
 )
 app.include_router(router, prefix=settings.API_V1_STR)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Say what is wrong without echoing the submitted text."""
+    details = [{"loc": [str(x) for x in e.get("loc", ())], "msg": str(e.get("msg", ""))} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": details})

@@ -36,6 +36,26 @@ def _normalize_conf(prob_pos: float, threshold: float) -> float:
     return 0.5 + 0.5 * ((threshold - prob_pos) / threshold) if threshold > 0.0 else 1.0
 
 
+def has_known_words(text: str) -> bool:
+    """False when neither the TF-IDF vocabulary nor the Bi-LSTM tokenizer knows any word of the text.
+
+    Such input (emoji, digits, punctuation, non-English text) would otherwise get a
+    confident verdict that comes only from the models' biases. When neither model is
+    loaded there is nothing to check against, so the text is accepted.
+    """
+    checked = False
+    if model_manager.models_loaded["logistic_regression"]:
+        checked = True
+        if model_manager.lr_vectorizer.transform([preprocess_for_tfidf(text)]).nnz > 0:
+            return True
+    if model_manager.models_loaded["lstm"]:
+        checked = True
+        seq = text_to_sequence(text, model_manager.lstm_tokenizer, int(model_manager.lstm_config.get("max_len", 300)))
+        if np.any(seq):
+            return True
+    return not checked
+
+
 def predict_lr(text: str, record: bool = True) -> ModelPrediction:
     start = time.perf_counter()
     if not model_manager.models_loaded["logistic_regression"]:

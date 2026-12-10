@@ -1,3 +1,5 @@
+const { STATUS_CODES } = require('node:http');
+
 const notFound = (req, res) => {
   res.status(404).json({ error: 'Not Found', message: 'The requested resource was not found.' });
 };
@@ -13,7 +15,8 @@ const errorHandler = (err, req, res, next) => {
   else if (err.type === 'entity.parse.failed') message = 'The request body is not valid JSON.';
   else if (err.expose) message = err.message;
 
-  res.status(status).json({ error: status >= 500 ? 'Server Error' : 'Bad Request', message });
+  if (status === 503) res.set('Retry-After', '10');
+  res.status(status).json({ error: STATUS_CODES[status] || 'Error', message });
 };
 
 module.exports = { errorHandler, notFound };

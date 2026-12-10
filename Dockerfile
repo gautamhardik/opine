@@ -47,8 +47,7 @@ USER user
 
 ENV NODE_ENV=production \
     PORT=4000 \
-    ML_SERVICE_URL=http://127.0.0.1:8000 \
-    TRUST_PROXY=2
+    ML_SERVICE_URL=http://127.0.0.1:8000
 
 EXPOSE 7860
 

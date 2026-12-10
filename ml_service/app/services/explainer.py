@@ -1,4 +1,7 @@
+import logging
 from typing import List, Tuple
+
+logger = logging.getLogger(__name__)
 
 _FEATURE_NAMES: dict = {}
 
@@ -26,15 +29,16 @@ def get_lr_important_words(text: str, vectorizer, model, top_n: int = 5, feature
         # Sort by importance
         importances.sort(key=lambda x: x[1])
 
-        # Deduplicate overlapping tokens (e.g. "movie" vs "movie ended") globally
+        # Skip a feature that shares a word with one already shown
+        # ("movie" vs "movie ended"), but not mere substrings ("not" vs "nothing").
         def deduplicate(word_score_pairs, n, exclude_words=None):
-            if exclude_words is None:
-                exclude_words = []
-            kept = []
+            kept: List[str] = []
+            seen = {w for phrase in (exclude_words or []) for w in phrase.split()}
             for word, _ in word_score_pairs:
-                is_dup = any((word in k or k in word) for k in kept + exclude_words)
-                if not is_dup:
+                tokens = set(word.split())
+                if not tokens & seen:
                     kept.append(word)
+                    seen |= tokens
                 if len(kept) == n:
                     break
             return kept
@@ -49,6 +53,7 @@ def get_lr_important_words(text: str, vectorizer, model, top_n: int = 5, feature
 
         return top_pos, top_neg
     except Exception:
+        logger.exception("Could not compute LR explanation words")
         return [], []
 
 

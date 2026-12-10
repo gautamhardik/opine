@@ -1,8 +1,7 @@
-"""
-preprocessing_utils.py
-======================
-Shared NLP preprocessing utilities for all model pipelines.
-Handles text cleaning, normalization, and sequence preparation.
+"""Text cleaning shared by the model service and scripts/evaluate_imdb.py.
+
+Serving and evaluation call the same functions, so the published results
+describe what the app does.
 """
 
 import re
@@ -107,8 +106,14 @@ _CONTRACTION_PATTERN = re.compile(
 )
 
 
+# Phones and web pages type curly apostrophes ("didn’t"); the contraction
+# map and the training data use the straight one.
+_APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u02bc": "'"})
+
+
 def expand_contractions(text: str) -> str:
-    """Expand English contractions to their full forms."""
+    """Expand English contractions to their full forms (curly apostrophes included)."""
+    text = text.translate(_APOSTROPHES)
 
     def _replace(m: re.Match) -> str:
         key = m.group(1).lower()
@@ -179,7 +184,7 @@ def preprocess_for_tfidf(text: str, remove_stopwords: bool = True) -> str:
 def preprocess_for_lstm(text: str) -> str:
     """
     Preprocessing pipeline for LSTM/sequence models.
-    Matches clean_text in retrain_lstm.py exactly to align train and inference.
+    Keep in step with the cleaning used to train the Bi-LSTM.
 
     Steps:
       1. Lowercase

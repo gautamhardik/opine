@@ -1,165 +1,159 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>The Screening Room - AI Film Critics</title>
-    <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>opine · three critics, one review</title>
+  <meta name="description" content="Paste a review of anything, a film, a restaurant, a gadget, and watch three sentiment models give their verdicts side by side, and see where they disagree.">
+  <meta name="theme-color" content="#14121c">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/opine.css">
+  <script src="js/boot.js"></script>
+  <script type="module" src="js/main.js"></script>
 </head>
 <body>
-    <div class="marquee-border top-marquee">
-        <div class="lights"></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <mask id="reel-holes" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+        <rect width="64" height="64" fill="#fff"/>
+        <circle cx="32" cy="16.6" r="6.4" fill="#000"/>
+        <circle cx="18.7" cy="39.7" r="6.4" fill="#000"/>
+        <circle cx="45.3" cy="39.7" r="6.4" fill="#000"/>
+        <circle cx="32" cy="32" r="2.6" fill="#000"/>
+      </mask>
+      <symbol id="reel" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="29.6" fill="none" stroke="currentColor" stroke-width="3.6"/>
+        <circle cx="32" cy="32" r="24.2" fill="currentColor" mask="url(#reel-holes)"/>
+        <circle cx="45.3" cy="39.7" r="6.4" fill="#ff5a36"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <a class="sr-only skip" href="#review">Skip to the review box</a>
+
+  <header class="site-header" id="siteHeader">
+    <div class="wrap site-header__inner">
+      <a class="wordmark" href="./" aria-label="opine, home">
+        <svg class="wordmark__reel" aria-hidden="true"><use href="#reel"/></svg><span>pine</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a class="nav__hide-sm" href="./" aria-current="page">Try it</a>
+        <a href="inside.html">How it works</a>
+        <a class="nav__hide-sm" href="https://github.com/gautamhardik/Sentiment-Analysis" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
     </div>
+  </header>
 
-    <nav class="nav-bar">
-        <div class="nav-container">
-            <div class="nav-left">
-                <a href="index.html" class="nav-logo" aria-label="Home">
-                    <img src="film_reel.png" class="film-reel-icon" alt="The Screening Room Logo">
-                </a>
-            </div>
-            <div class="nav-links">
-                <a href="index.html" class="nav-link active">Film Critics (IMDb)</a>
-                <span class="nav-divider">|</span>
-                <a href="inside.html" class="nav-link">Inside Engine</a>
-                <span class="nav-divider">|</span>
-                <a href="https://github.com/gautamhardik/Sentiment-Analysis" class="nav-link" target="_blank" rel="noopener noreferrer">GitHub</a>
-            </div>
+  <main>
+    <section class="hero" aria-labelledby="headline">
+      <canvas class="hero__stage" id="stage" aria-hidden="true"></canvas>
+      <svg class="hero__fallback" viewBox="0 0 64 64" aria-hidden="true" style="color:#2a2538"><use href="#reel"/></svg>
+      <div class="hero__vignette"></div>
+      <div class="hero__grain"></div>
+
+      <div class="wrap hero__content">
+        <div class="hero__copy">
+          <span class="eyebrow mono"><span class="eyebrow__dot"></span>Now showing · three critics</span>
+          <h1 class="headline" id="headline" data-split>Three critics. One review. <span class="voice">Let them argue.</span></h1>
+          <p class="lede">Paste a review of anything: a film, a meal, a gadget, a hotel. <strong>A word counter</strong>, <strong>a sequence reader</strong> and <strong>a transformer</strong> each give their verdict, and you get to see where they disagree.</p>
+          <p class="hint mono" id="dragHint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V7a2 2 0 1 1 4 0v4m0-1V5a2 2 0 1 1 4 0v6m0-3a2 2 0 1 1 4 0v5a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.4L3.3 14a2 2 0 0 1 3.4-2L8 14"/></svg>Drag the reel to spin it</p>
         </div>
-    </nav>
 
-    <main class="container">
-        <header class="header">
-            <h1 class="logo">The Screening Room</h1>
-            <p class="tagline">Three Critics. One Review. Three Perspectives.</p>
-        </header>
-
-        <section class="input-section">
-            <div class="ticket">
-                <div class="ticket-header">
-                    <h2>Submit a Movie Review</h2>
-                    <span class="ticket-stub">ADMIT ONE</span>
-                </div>
-                <div class="ticket-body">
-                    <textarea id="reviewInput" placeholder="Type or paste a movie review here... e.g. 'This movie was absolutely brilliant but the ending ruined everything.'"></textarea>
-                    <div class="error-message" id="errorMessage"></div>
-                </div>
-                <div class="ticket-footer">
-                    <button id="analyzeBtn" class="analyze-btn">Analyze Review</button>
-                </div>
+        <form class="ticket" id="composer" method="post" action="./" novalidate>
+          <div class="ticket__head mono"><span>Admit one review</span><span class="counter" id="counter">0 / 5,000</span></div>
+          <div class="ticket__field">
+            <label class="sr-only" for="review">Your review</label>
+            <textarea id="review" name="review" maxlength="5000" placeholder="The plot was thin, but I couldn’t stop smiling for two hours…" aria-describedby="reviewError"></textarea>
+          </div>
+          <p class="ticket__error" id="reviewError" role="alert"></p>
+          <p class="status-line" id="statusLine" aria-hidden="true"></p>
+          <p class="sr-only" id="srStatus" role="status" aria-live="polite"></p>
+          <div class="ticket__perf" aria-hidden="true"></div>
+          <div class="ticket__foot">
+            <div class="chips" role="group" aria-label="Try a sample review">
+              <button class="chip" type="button" data-sample="gushing"><span class="chip__dot" style="background:var(--mint)"></span>Gushing</button>
+              <button class="chip" type="button" data-sample="brutal"><span class="chip__dot" style="background:var(--coral)"></span>Brutal</button>
+              <button class="chip" type="button" data-sample="sarcastic"><span class="chip__dot" style="background:var(--sun)"></span>Sarcastic</button>
+              <button class="chip" type="button" data-sample="mixed"><span class="chip__dot" style="background:#9b8fd6"></span>Mixed</button>
             </div>
-        </section>
+            <button class="btn" type="submit" id="submitBtn" disabled>
+              <svg class="btn__icon" viewBox="0 0 64 64" aria-hidden="true" style="color:var(--cream)"><use href="#reel"/></svg>
+              <span>Ask the critics</span>
+              <kbd aria-hidden="true">Ctrl ↵</kbd>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
 
-        <section class="featured-section" id="featuredSection">
-            <div class="featured-header">
-                <h2>Featured Screenings</h2>
-                <p class="featured-subtitle">Try one of these sample reviews</p>
-            </div>
-            <div class="featured-grid" id="featuredGrid">
-                <!-- Cards injected by JS -->
-            </div>
-        </section>
-
-        <section class="results-section hidden" id="resultsSection">
-            <div class="verdict-banner" id="verdictBanner">
-                <div class="verdict-divider"><span class="verdict-divider-icon">✦</span></div>
-                <h3>Overall Verdict</h3>
-                <div class="stamp" id="verdictStamp">APPROVED</div>
-                <div class="verdict-meta">
-                    <span class="agreement">Agreement: <strong id="verdictAgreement">3/3</strong></span>
-                    <span class="meta-sep">•</span>
-                    <span class="timing">Analysis: <strong id="timingMs">0</strong>ms</span>
-                </div>
-                <div class="verdict-divider"><span class="verdict-divider-icon">✦</span></div>
-            </div>
-
-            <div class="critics-grid">
-                <!-- LR Critic -->
-                <div class="critic-card" id="criticLr">
-                    <div class="critic-header">
-                        <h4>The Statistician</h4>
-                        <span class="model-type">Logistic Regression</span>
-                    </div>
-                    <div class="critic-body">
-                        <div class="prediction-chip positive">Positive</div>
-                        <div class="confidence">
-                            <div class="confidence-header">
-                                <span>Confidence</span>
-                                <span class="conf-value">85%</span>
-                            </div>
-                            <div class="confidence-bar-bg">
-                                <div class="confidence-bar-fill" style="width: 85%;"></div>
-                            </div>
-                        </div>
-                        <p class="reasoning">Explanation goes here.</p>
-                        
-                        <div class="keywords">
-                            <div class="keyword-group pos-keywords">
-                                <h5>Positive Cues</h5>
-                                <ul></ul>
-                            </div>
-                            <div class="keyword-group neg-keywords">
-                                <h5>Negative Cues</h5>
-                                <ul></ul>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="critic-footer">Latency: <span>–</span></div>
-                </div>
-
-                <!-- BERT Critic -->
-                <div class="critic-card" id="criticBert">
-                    <div class="critic-header">
-                        <h4>The Contextualist</h4>
-                        <span class="model-type">BERT (Fine-Tuned)</span>
-                    </div>
-                    <div class="critic-body">
-                        <div class="prediction-chip positive">Positive</div>
-                        <div class="confidence">
-                            <div class="confidence-header">
-                                <span>Confidence</span>
-                                <span class="conf-value">85%</span>
-                            </div>
-                            <div class="confidence-bar-bg">
-                                <div class="confidence-bar-fill" style="width: 85%;"></div>
-                            </div>
-                        </div>
-                        <p class="reasoning">Explanation goes here.</p>
-                    </div>
-                    <div class="critic-footer">Latency: <span>–</span></div>
-                </div>
-
-                <!-- LSTM Critic -->
-                <div class="critic-card" id="criticLstm">
-                    <div class="critic-header">
-                        <h4>The Sequentialist</h4>
-                        <span class="model-type">Bi-LSTM</span>
-                    </div>
-                    <div class="critic-body">
-                        <div class="prediction-chip positive">Positive</div>
-                        <div class="confidence">
-                            <div class="confidence-header">
-                                <span>Confidence</span>
-                                <span class="conf-value">85%</span>
-                            </div>
-                            <div class="confidence-bar-bg">
-                                <div class="confidence-bar-fill" style="width: 85%;"></div>
-                            </div>
-                        </div>
-                        <p class="reasoning">Explanation goes here.</p>
-                    </div>
-                    <div class="critic-footer">Latency: <span>–</span></div>
-                </div>
-            </div>
-        </section>
-
-        <div class="loading-overlay hidden" id="loadingOverlay">
-            <div class="spinner"></div>
-            <p>The critics are evaluating your review...</p>
+    <section class="results wrap" id="results" hidden aria-labelledby="verdictWord" tabindex="-1">
+      <div class="verdict">
+        <div>
+          <span class="mono" style="color:var(--text-faint)" id="verdictEyebrow">The verdict</span>
+          <h2 class="verdict__word" id="verdictWord">Positive</h2>
+          <p class="verdict__sub" id="verdictSub"></p>
+          <div class="verdict__meta">
+            <div class="votes" id="votes" role="group" aria-label="Votes"></div>
+            <p class="flag" id="reviewFlag" hidden>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 21V4h11l-1.5 4L15 12H4"/></svg>
+              <span id="reviewFlagText">Split decision. Worth a human read.</span>
+            </p>
+          </div>
         </div>
-    </main>
+      </div>
 
-    <script src="app.js"></script>
+      <div class="critics" id="critics"></div>
+
+      <div class="annotated" id="annotated" hidden>
+        <div class="annotated__label">
+          <span class="mono" style="color:var(--text-faint)">Your review</span>
+          <h3>The words that swayed the Statistician</h3>
+          <p>Highlighted where its strongest positive and negative features appear in your text.</p>
+          <div class="legend"><span><i style="background:var(--mint)"></i>pushed positive</span><span><i style="background:var(--coral)"></i>pushed negative</span></div>
+        </div>
+        <blockquote id="annotatedText"></blockquote>
+      </div>
+
+      <div class="again">
+        <button class="btn" type="button" id="againBtn">
+          <svg class="btn__icon" viewBox="0 0 64 64" aria-hidden="true" style="color:var(--cream)"><use href="#reel"/></svg>
+          <span>Try another review</span>
+        </button>
+        <a class="btn btn--ghost" href="inside.html">Meet the critics</a>
+      </div>
+    </section>
+
+    <section class="recent wrap" id="recent" hidden aria-labelledby="recentTitle">
+      <div class="section-head">
+        <div><span class="mono" style="color:var(--text-faint)">On this device</span><h2 id="recentTitle">Your recent takes</h2></div>
+      </div>
+      <div class="recent__list" id="recentList"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer__grid">
+        <div>
+          <a class="wordmark" href="./" aria-label="opine, home"><svg class="wordmark__reel" aria-hidden="true"><use href="#reel"/></svg><span>pine</span></a>
+          <p style="margin-top:16px;max-width:360px">Three sentiment models, one review, an honest scorecard. Trained on English reviews of films, restaurants and products, plus tweets.</p>
+        </div>
+        <div>
+          <h3 id="footerScoresTitle">On the IMDb test set</h3>
+          <ul id="footerScores"><li>Loading the scorecard…</li></ul>
+        </div>
+        <div>
+          <h3>More</h3>
+          <ul>
+            <li><a href="inside.html">How it works</a></li>
+            <li><a href="https://github.com/gautamhardik/Sentiment-Analysis" target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
+            <li><a href="https://ai.stanford.edu/~amaas/data/sentiment/" target="_blank" rel="noopener noreferrer">IMDb dataset (Maas et al., 2011)</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__fine"><span>© 2026 Hardik Gautam · MIT licence</span><span>Your reviews are not stored on the server. Recent takes stay in this browser.</span></div>
+    </div>
+  </footer>
 </body>
 </html>

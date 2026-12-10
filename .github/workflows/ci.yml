@@ -48,6 +48,8 @@ jobs:
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high
 
+  # Build check only: model files live in Git LFS and are not pulled in CI
+  # (LFS bandwidth), so this image would not start. The image is tested locally.
   docker:
     name: Docker image builds
     runs-on: ubuntu-latest

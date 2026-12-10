@@ -2,7 +2,7 @@
 
 # The Screening Room
 
-**Three sentiment models read the same movie review side by side: TF-IDF + logistic regression, a Bi-LSTM and a fine-tuned BERT.**
+**Three sentiment models read the same review side by side (a film, a restaurant, a product, even a tweet): TF-IDF + logistic regression, a Bi-LSTM and a fine-tuned BERT.**
 
 [![CI](https://github.com/gautamhardik/Sentiment-Analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/gautamhardik/Sentiment-Analysis/actions/workflows/ci.yml)
 [![Live demo](https://img.shields.io/badge/demo-Hugging%20Face%20Space-ff9d00)](https://hardik-25-sentiment-analysis.hf.space/)
@@ -18,7 +18,7 @@ https://github.com/user-attachments/assets/5c47cc05-40f5-4e9a-ad10-e32d959c6cc8
 
 ## What it does
 
-Paste a movie review and the app runs it through three models that work in very different ways:
+Paste a review of anything and the app runs it through three models that work in very different ways:
 
 | Model | How it reads the review |
 |---|---|
@@ -26,34 +26,79 @@ Paste a movie review and the app runs it through three models that work in very 
 | **Bi-LSTM** ("The Sequentialist") | Reads the words in order, forwards and backwards |
 | **BERT** ("The Contextualist") | Reads every word in the context of every other word (first 128 word pieces) |
 
-You get each model's verdict, its confidence and its response time, plus a majority verdict. When the models disagree, or the verdict is negative, the review is flagged for a human look. Disagreements are the interesting part: sarcasm, mixed reviews and negation trip up the simpler models first.
+You get each model's verdict, its confidence and its response time, plus a majority verdict. When the models disagree, one of them is unsure (confidence below 0.6) or one fails, the review is flagged for a human look. Confidence runs from 0.5 (right at a model's decision threshold) to 1.0 (as far from it as possible), the same scale for all three models. Text with no words the models know (emoji, numbers, non-English) is rejected instead of guessed at. Disagreements are the interesting part: sarcasm, mixed reviews and negation trip up the simpler models first.
 
 ## Results
 
-All three models were evaluated on the full **IMDb test split (25,000 reviews, half positive)** with the same preprocessing and decision thresholds the app uses. The numbers come from [`results/imdb_test.json`](results/imdb_test.json), produced by [`scripts/evaluate_imdb.py`](scripts/evaluate_imdb.py).
+Accuracy on held-out test sets, with the same preprocessing and decision thresholds the app uses. IMDb is its full test split; the other three are 2,000 texts sampled (seeded) from each test split. None of these texts were used for training or for choosing settings. The numbers come from [`results/`](results/), produced by [`scripts/evaluate_imdb.py`](scripts/evaluate_imdb.py).
+
+| Model | Films (IMDb) n=25,000 | Businesses (Yelp) n=2,000 | Products (Amazon) n=2,000 | Tweets n=2,000 | Mean |
+|---|---:|---:|---:|---:|---:|
+| Logistic regression (TF-IDF) | 88.8% | 94.2% | 88.5% | 81.0% | 88.1% |
+| Bi-LSTM | 86.5% | 92.0% | 87.9% | 75.7% | 85.5% |
+| BERT (fine-tuned) | 89.5% | 94.2% | 94.7% | 92.1% | 92.6% |
+| Majority vote of the three | 90.6% | 95.0% | 91.3% | 85.2% | 90.6% |
+| Always guessing the more common answer | 50.0% | 53.3% | 50.0% | 64.2% | |
+| All three agree | 80.3% | 87.8% | 85.2% | 70.2% | |
+
+**Before and after multi-domain training.** The first versions of the models were trained on film reviews only (their results are kept in [`results/imdb_only_models/`](results/imdb_only_models/)). Same test sets, old → new:
+
+| Model | Films (IMDb) | Businesses (Yelp) | Products (Amazon) | Tweets | Mean |
+|---|---:|---:|---:|---:|---:|
+| Logistic regression (TF-IDF) | 89.2% → 88.8% | 86.0% → 94.2% | 82.7% → 88.5% | 63.9% → 81.0% | 80.4% → 88.1% |
+| Bi-LSTM | 82.8% → 86.5% | 77.2% → 92.0% | 76.5% → 87.9% | 49.7% → 75.7% | 71.6% → 85.5% |
+| BERT (fine-tuned) | 87.2% → 89.5% | 87.4% → 94.2% | 90.3% → 94.7% | 78.2% → 92.1% | 85.8% → 92.6% |
+| Majority vote | 89.2% → 90.6% | 86.9% → 95.0% | 85.6% → 91.3% | 65.5% → 85.2% | 81.8% → 90.6% |
+
+**Film reviews in detail** (IMDb test split, 25,000 reviews, half positive):
 
 | Model | Accuracy | Precision | Recall | F1 | Threshold |
 |---|---:|---:|---:|---:|---:|
-| Logistic regression (TF-IDF) | 89.20% | 88.93% | 89.55% | 89.24% | 0.50 |
-| Bi-LSTM | 82.78% | 81.63% | 84.61% | 83.09% | 0.40 |
-| BERT (fine-tuned) | 87.18% | 86.08% | 88.69% | 87.37% | 0.49 |
-| Majority vote of the three | 89.23% | 88.40% | 90.31% | 89.34% | – |
-
-All three models agree on 77.2% of the test reviews.
+| Logistic regression (TF-IDF) | 88.83% | 89.51% | 87.96% | 88.73% | 0.50 |
+| Bi-LSTM | 86.48% | 86.60% | 86.30% | 86.45% | 0.26 |
+| BERT (fine-tuned) | 89.54% | 87.91% | 91.70% | 89.77% | 0.46 |
+| Majority vote of the three | 90.58% | 90.56% | 90.61% | 90.58% | – |
 
 Notes:
 
-- BERT reads only the first 128 word pieces; IMDb test reviews average about 230 words, so long reviews are cut. This is a likely reason it scores below the simpler TF-IDF model here; it has not been tested with longer inputs.
-- The decision thresholds (0.40 for the Bi-LSTM, 0.49 for BERT) were chosen during training on validation data. The training code and data splits are not in this repository, so it cannot be shown that the test split was never used in training. BERT's saved training config reports 87.45% on its validation data, close to the 87.18% measured here.
-- The majority vote is 0.03 points above logistic regression alone, which is within noise for 25,000 reviews.
-- Earlier versions of this README quoted higher figures (90.15%, 84.67% and 91.68%) that no result file supported. The table above replaces them.
+- With 2,000 texts per set, differences of 1–2 points are within noise. The IMDb figures (25,000 reviews) are tighter.
+- The tweet test set is unbalanced (64% negative after removing neutral tweets), so compare against the 64.2% you would get by always answering "negative". Tweets are still the hardest case for the two simpler models: they call too many negative tweets positive.
+- BERT reads only the first 128 word pieces. IMDb test reviews average about 230 words, so long reviews are cut short.
+- 295 of the 25,000 IMDb test reviews (1.2%) are longer than the app's 5,000-character limit. They are included above; the app would ask for a shorter text.
+- Earlier versions of this README quoted higher figures that no result file supported. The tables above replace them.
 
-Reproduce:
+Reproduce (BERT is much faster on a GPU):
 
 ```bash
 pip install -r requirements-dev.txt torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 python scripts/evaluate_imdb.py --split test --out results/imdb_test.json
+python scripts/evaluate_imdb.py --dataset tweets --limit 2000 --out results/tweets_test_2000.json   # also yelp, amazon
 ```
+
+## Training
+
+All three models were retrained on four kinds of text, using only each dataset's **train** split. The test sets above were never used for training or for choosing settings.
+
+| Domain | Source | Training texts | Validation texts |
+|---|---|---:|---:|
+| Film reviews | IMDb train split | 23,000 | 2,000 |
+| Business reviews | Yelp polarity, train split | 25,000 | 2,000 |
+| Product reviews | Amazon polarity, first train shard (title + text) | 25,000 | 2,000 |
+| Tweets | TweetEval sentiment, neutral removed | 14,186 | 1,131 (its validation split) |
+
+Each domain is balanced half positive, half negative. Validation texts are used only to pick the decision threshold (and, for logistic regression, `C`), by mean accuracy over the four domains.
+
+```bash
+python scripts/build_training_data.py --out build/training
+python scripts/train_lr.py   --data build/training --out build/candidate
+python scripts/train_lstm.py --data build/training --out build/candidate
+python scripts/train_bert.py --data build/training --out build/candidate --per-domain 25000 --batch-size 32 --epochs 2   # GPU recommended
+python scripts/evaluate_imdb.py --models-root build/candidate --dataset tweets --limit 2000
+```
+
+- The Bi-LSTM trains in PyTorch on packed sequences and is then copied into the same Keras architecture the app loads; the script checks that the app's serving path gives the same output.
+- BERT continues from the earlier IMDb fine-tune (`bert-base-uncased`, 2 epochs, learning rate 5e-5) on all the training texts (up to 2 more epochs, learning rate 2e-5, batch 32, 128 word pieces, keeping the epoch with the best validation score). The data used for that first fine-tune is not recorded.
+- Logistic regression and the Bi-LSTM were trained on a CPU; BERT on a Kaggle GPU.
 
 ## Models
 
@@ -61,11 +106,11 @@ What can be read from the saved model files in this repository:
 
 | | Logistic regression | Bi-LSTM | BERT |
 |---|---|---|---|
-| Files | `models_ml/` (12.4 MB) | `models_lstm/` (78 MB) + `data/tokenizer.pkl`, `data/config.pkl` | `models_bert/tuned/` (438 MB) |
+| Files | `models_ml/` (20 MB) | `models_lstm/` (26 MB) + `data/tokenizer.pkl`, `data/config.pkl` | `models_bert/tuned/` (438 MB) |
 | Input | Lower-cased, lemmatised words, stop words removed (negations kept) | Lower-cased words, first 300 tokens, 50,000-word vocabulary | WordPiece tokens, first 128 |
-| Architecture | TF-IDF on words and bigrams (349,458 features, `min_df=2`, `max_df=0.9`, sublinear TF) + L2 logistic regression (`C=1`, lbfgs) | Embedding (128-d) → spatial dropout 0.2 → bidirectional LSTM (64 units each way) → dropout 0.5 → sigmoid | `bert-base-uncased` fine-tuned for two classes (2 epochs, learning rate 5e-5, batch 16) |
-| Parameters | 349,459 | 6,498,945 | 109.5 M |
-| Framework | scikit-learn 1.8 | Trained in Keras; served by PyTorch `nn.LSTM` with the same weights | Hugging Face Transformers on PyTorch |
+| Architecture | TF-IDF on words and bigrams (400,000 features, `min_df=2`, `max_df=0.9`, sublinear TF) + L2 logistic regression (`C=4`, lbfgs) | Embedding (128-d) → spatial dropout 0.2 → bidirectional LSTM (64 units each way) → dropout 0.5 → sigmoid | `bert-base-uncased` fine-tuned for two classes on IMDb, then on all four domains (see Training) |
+| Parameters | 400,001 | 6,498,945 | 109.5 M |
+| Framework | scikit-learn 1.8 | Trained in PyTorch, saved as a Keras model; served by PyTorch `nn.LSTM` with the same weights | Hugging Face Transformers on PyTorch |
 
 ## Architecture
 
@@ -101,7 +146,7 @@ git lfs pull
 docker compose up --build
 ```
 
-Open <http://localhost:7860>. The models take about a minute to load; `/api/v1/health` returns 200 once they are ready.
+Open <http://localhost:7860>. The models take about 15 seconds to load (measured on a 2-CPU container); `/api/v1/health` returns 200 once they are ready.
 
 **Without Docker** (Python 3.13 and Node 20+):
 
@@ -131,9 +176,11 @@ The real-model tests are skipped automatically when the LFS files are not pulled
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/api/v1/predict` | `{"text": "..."}` → each model's label, confidence, latency and reasoning, plus the majority verdict |
-| `GET` | `/api/v1/metrics` | Test-set metrics from `results/imdb_test.json`, parameter counts, file sizes and live median latency |
+| `GET` | `/api/v1/metrics` | Test-set metrics from `results/` (films, restaurants, products, tweets), parameter counts, file sizes and live median latency |
 | `GET` | `/api/v1/models` | Short description of each model |
 | `GET` | `/api/v1/health` | 200 when the models are loaded, 503 otherwise |
+
+The public API always runs all three models. Errors come back as JSON with an `error` message: 400 for invalid input (with `details`) or text with no words the models know, 413 for a body over 32 KB, 429 when the rate limit is hit, and 502/503/504 when the model service fails, is not ready or times out.
 
 ```bash
 curl -s http://localhost:7860/api/v1/predict \
@@ -151,26 +198,29 @@ models_ml/          TF-IDF vectoriser and logistic regression (Git LFS)
 models_lstm/        Bi-LSTM Keras model (Git LFS)
 models_bert/tuned/  Fine-tuned BERT weights, tokenizer and threshold (Git LFS)
 data/               Bi-LSTM tokenizer and config
-results/            Evaluation output (imdb_test.json)
-scripts/            evaluate_imdb.py
+results/            Evaluation output: one file per test set; imdb_only_models/ holds the earlier film-only models' results
+scripts/            Training (build_training_data, train_lr, train_lstm, train_bert) and evaluation (evaluate_imdb)
 tests/              Model service tests
 Dockerfile          One image: nginx + gateway + model service under supervisord
 ```
 
 ## Limitations
 
-- Trained on English movie reviews only. Product, restaurant or social-media text is outside what these models have seen.
+- English only. Trained on reviews of films, businesses and products plus tweets; other kinds of text (news, emails, long essays) have not been measured.
 - Binary output: there is no neutral class. A "Mixed / No Consensus" verdict only means the models disagreed.
 - BERT reads the first 128 word pieces of a review.
-- The training notebooks are not included, so training cannot be re-run from this repository; evaluation can.
+- The first BERT fine-tune (IMDb) predates the training scripts in this repository, so what it was trained on is not recorded.
 
 ## Data and credits
 
 - **IMDb Large Movie Review Dataset**: Andrew L. Maas, Raymond E. Daly, Peter T. Pham, Dan Huang, Andrew Y. Ng and Christopher Potts. *Learning Word Vectors for Sentiment Analysis.* ACL 2011. [Dataset page](https://ai.stanford.edu/~amaas/data/sentiment/); test split loaded from [`stanfordnlp/imdb`](https://huggingface.co/datasets/stanfordnlp/imdb).
+- **Yelp and Amazon polarity**: Xiang Zhang, Junbo Zhao and Yann LeCun. *Character-level Convolutional Networks for Text Classification.* NeurIPS 2015. Loaded from [`fancyzhx/yelp_polarity`](https://huggingface.co/datasets/fancyzhx/yelp_polarity) and [`fancyzhx/amazon_polarity`](https://huggingface.co/datasets/fancyzhx/amazon_polarity).
+- **TweetEval sentiment**: Francesco Barbieri, Jose Camacho-Collados, Leonardo Neves and Luis Espinosa-Anke. *TweetEval: Unified Benchmark and Comparative Evaluation for Tweet Classification.* Findings of EMNLP 2020 (data from SemEval-2017 Task 4). Loaded from [`cardiffnlp/tweet_eval`](https://huggingface.co/datasets/cardiffnlp/tweet_eval).
 - **BERT**: `bert-base-uncased` by Google (Apache 2.0), via Hugging Face Transformers.
-- Libraries: scikit-learn, Keras, PyTorch, FastAPI, Express, nginx.
+- Libraries: scikit-learn, NLTK (stopwords, WordNet), Keras, PyTorch, Hugging Face Transformers and Datasets, FastAPI, Express, nginx.
+- None of these datasets is redistributed here; see each dataset page for its terms of use.
 
-The application, the three trained models, the evaluation script and the deployment are my own work.
+My own work: the application, the training and fine-tuning of the three models, the training and evaluation scripts and the deployment. BERT's base weights and the libraries above are not.
 
 ## Author
 

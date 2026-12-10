@@ -2,8 +2,12 @@ require('dotenv').config({ quiet: true });
 
 const env = process.env.NODE_ENV || 'development';
 
+// How many proxies sit in front of the gateway. In the image, nginx is always one.
+// On a Hugging Face Space (which sets SPACE_ID) the Space's own proxy is a second.
+// Trusting more hops than exist would let a client spoof X-Forwarded-For and dodge
+// the rate limit; trusting fewer would put every visitor in one rate-limit bucket.
 const parseTrustProxy = (value) => {
-  if (value === undefined || value === '') return 1; // nginx in front
+  if (value === undefined || value === '') return process.env.SPACE_ID ? 2 : 1;
   if (value === 'true') return true;
   if (value === 'false') return false;
   const n = Number(value);
@@ -11,6 +15,7 @@ const parseTrustProxy = (value) => {
 };
 
 module.exports = {
+  parseTrustProxy,
   env,
   port: Number(process.env.PORT) || 4000,
   mlServiceUrl: process.env.ML_SERVICE_URL || 'http://localhost:8000',

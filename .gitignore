@@ -19,7 +19,6 @@ docs/chronicle_archive/
 # Secrets
 .env
 .env.*
-!.env.example
 
 # OS / editors
 .DS_Store

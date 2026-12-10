@@ -2,66 +2,69 @@
   "dataset": "stanfordnlp/imdb (Maas et al., 2011)",
   "split": "test",
   "n_reviews": 25000,
+  "sampled": false,
+  "majority_class_accuracy": 0.5,
   "keras_backend": "torch",
+  "models_root": ".",
   "models": {
     "lr": {
       "n": 25000,
-      "accuracy": 0.892,
-      "precision": 0.8893,
-      "recall": 0.8955,
-      "f1": 0.8924,
+      "accuracy": 0.8883,
+      "precision": 0.8951,
+      "recall": 0.8796,
+      "f1": 0.8873,
       "confusion": {
-        "tp": 11194,
-        "tn": 11107,
-        "fp": 1393,
-        "fn": 1306
+        "tp": 10995,
+        "tn": 11212,
+        "fp": 1288,
+        "fn": 1505
       },
       "threshold": 0.5,
-      "seconds": 49.3
+      "seconds": 28.6
     },
     "lstm": {
       "n": 25000,
-      "accuracy": 0.8278,
-      "precision": 0.8163,
-      "recall": 0.8461,
-      "f1": 0.8309,
+      "accuracy": 0.8648,
+      "precision": 0.866,
+      "recall": 0.863,
+      "f1": 0.8645,
       "confusion": {
-        "tp": 10576,
-        "tn": 10120,
-        "fp": 2380,
-        "fn": 1924
+        "tp": 10788,
+        "tn": 10831,
+        "fp": 1669,
+        "fn": 1712
       },
-      "threshold": 0.4,
-      "seconds": 482.1
+      "threshold": 0.26,
+      "seconds": 97.9
     },
     "bert": {
       "n": 25000,
-      "accuracy": 0.8718,
-      "precision": 0.8608,
-      "recall": 0.8869,
-      "f1": 0.8737,
+      "accuracy": 0.8954,
+      "precision": 0.8791,
+      "recall": 0.917,
+      "f1": 0.8977,
       "confusion": {
-        "tp": 11086,
-        "tn": 10708,
-        "fp": 1792,
-        "fn": 1414
+        "tp": 11463,
+        "tn": 10923,
+        "fp": 1577,
+        "fn": 1037
       },
-      "threshold": 0.49,
-      "seconds": 8644.2
+      "threshold": 0.46,
+      "seconds": 216.2
     }
   },
   "majority_vote": {
     "n": 25000,
-    "accuracy": 0.8923,
-    "precision": 0.884,
-    "recall": 0.9031,
-    "f1": 0.8934,
+    "accuracy": 0.9058,
+    "precision": 0.9056,
+    "recall": 0.9061,
+    "f1": 0.9058,
     "confusion": {
-      "tp": 11289,
-      "tn": 11018,
-      "fp": 1482,
-      "fn": 1211
+      "tp": 11326,
+      "tn": 11319,
+      "fp": 1181,
+      "fn": 1174
     }
   },
-  "all_three_agree": 0.7721
+  "all_three_agree": 0.8033
 }
