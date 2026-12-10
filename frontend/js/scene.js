@@ -419,7 +419,7 @@ export function createScene(canvas, { onFallback, avoid, onLayout } = {}) {
     strip.visible = !layout.stacked;
     aimBeam(layout.x, layout.y, layout.scale);
     paintBackdrop(w, h, cx, cy);
-    onLayout?.({ stacked: layout.stacked, reelBottom: cy + radius });
+    onLayout?.({ stacked: layout.stacked, reelBottom: cy + radius, cx, cy, radius });
   }
 
   // Motion state.
