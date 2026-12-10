@@ -103,6 +103,24 @@ def metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
     }
 
 
+def lr_threshold() -> float:
+    info = MODELS / "models_ml" / "training.json"
+    return float(json.loads(info.read_text(encoding="utf-8")).get("threshold", 0.5)) if info.exists() else 0.5
+
+
+def lstm_threshold() -> float:
+    with open(MODELS / "data" / "config.pkl", "rb") as f:
+        return float(pickle.load(f).get("best_threshold", 0.5))
+
+
+def bert_threshold() -> float:
+    with open(MODELS / "models_bert" / "tuned" / "threshold.pkl", "rb") as f:
+        return float(pickle.load(f).get("threshold", 0.5))
+
+
+THRESHOLDS = {"lr": lr_threshold, "lstm": lstm_threshold, "bert": bert_threshold}
+
+
 def eval_lr(texts):
     import joblib
 
@@ -112,8 +130,7 @@ def eval_lr(texts):
         model.multi_class = "ovr"
     cleaned = [preprocess_for_tfidf(t) for t in texts]
     prob_pos = model.predict_proba(vec.transform(cleaned))[:, 1]
-    # The service labels by argmax, i.e. threshold 0.5.
-    return (prob_pos >= 0.5).astype(int), 0.5
+    return prob_pos, lr_threshold()
 
 
 def eval_lstm(texts, batch_size: int = 256):
@@ -133,7 +150,7 @@ def eval_lstm(texts, batch_size: int = 256):
         s = s[:max_len]
         x[i, : len(s)] = s
     prob_pos = model.predict(x, batch_size=batch_size, verbose=0).reshape(-1)
-    return (prob_pos >= threshold).astype(int), threshold
+    return prob_pos, threshold
 
 
 def eval_bert(texts, batch_size: int = 64):
@@ -155,7 +172,7 @@ def eval_bert(texts, batch_size: int = 64):
             logits = model(**{k: v.to(device) for k, v in enc.items()}).logits
             probs.append(torch.softmax(logits, dim=-1)[:, 1].cpu().numpy())
     prob_pos = np.concatenate(probs)
-    return (prob_pos >= threshold).astype(int), threshold
+    return prob_pos, threshold
 
 
 def main() -> None:
@@ -166,18 +183,29 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="evaluate only the first N reviews (0 = all)")
     ap.add_argument("--out", default="")
     ap.add_argument("--models-root", default="", help="folder laid out like the repo (models_ml/, data/, ...)")
+    ap.add_argument("--parquet", default="", help="evaluate a parquet file (text, label, domain) instead")
+    ap.add_argument("--save-probs", default="", help="folder to write each model's probabilities to")
+    ap.add_argument("--probs", default="", help="folder of saved probabilities to use instead of running models")
     args = ap.parse_args()
     global MODELS
     if args.models_root:
         MODELS = Path(args.models_root).resolve()
 
-    texts, labels = load_dataset(args.dataset, args.split)
+    if args.parquet:
+        import pyarrow.parquet as pq
+
+        table = pq.read_table(args.parquet)
+        texts, labels = table.column("text").to_pylist(), np.asarray(table.column("label").to_pylist())
+        tag = Path(args.parquet).stem
+    else:
+        texts, labels = load_dataset(args.dataset, args.split)
+        tag = f"{args.dataset}_{args.split}" + (f"_{args.limit}" if args.limit else "")
     if args.limit:  # some files are sorted by label, so sample at random (seeded)
         idx = np.random.default_rng(0).permutation(len(texts))[: args.limit]
         texts, labels = [texts[i] for i in idx], labels[idx]
 
     report = {
-        "dataset": DATASETS[args.dataset][2],
+        "dataset": args.parquet and Path(args.parquet).name or DATASETS[args.dataset][2],
         "split": args.split,
         "n_reviews": len(texts),
         "sampled": bool(args.limit),
@@ -191,11 +219,24 @@ def main() -> None:
     for name in args.models.split(","):
         fn = {"lr": eval_lr, "lstm": eval_lstm, "bert": eval_bert}[name]
         t0 = time.perf_counter()
-        y_pred, threshold = fn(texts)
+        saved = Path(args.probs) / f"{tag}_{name}.npy" if args.probs else None
+        reused = bool(saved and saved.exists())
+        if reused:  # probabilities computed earlier (e.g. on a GPU); only the threshold is applied here
+            prob_pos, threshold = np.load(saved), THRESHOLDS[name]()
+            assert len(prob_pos) == len(texts), saved
+        else:
+            prob_pos, threshold = fn(texts)
+        if args.save_probs:
+            Path(args.save_probs).mkdir(parents=True, exist_ok=True)
+            np.save(Path(args.save_probs) / f"{tag}_{name}.npy", np.asarray(prob_pos, dtype="float32"))
+        y_pred = (np.asarray(prob_pos) >= threshold).astype(int)
         preds[name] = y_pred
         m = metrics(labels, y_pred)
         m["threshold"] = round(threshold, 4)
-        m["seconds"] = round(time.perf_counter() - t0, 1)
+        if reused:
+            m["probabilities"] = "saved"
+        else:
+            m["seconds"] = round(time.perf_counter() - t0, 1)
         report["models"][name] = m
         print(name, json.dumps(m), flush=True)
 

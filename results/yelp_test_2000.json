@@ -9,33 +9,33 @@
   "models": {
     "lr": {
       "n": 2000,
-      "accuracy": 0.9415,
-      "precision": 0.9388,
+      "accuracy": 0.9385,
+      "precision": 0.9328,
       "recall": 0.9358,
-      "f1": 0.9373,
+      "f1": 0.9343,
       "confusion": {
         "tp": 874,
-        "tn": 1009,
-        "fp": 57,
+        "tn": 1003,
+        "fp": 63,
         "fn": 60
       },
-      "threshold": 0.5,
-      "seconds": 5.7
+      "threshold": 0.49,
+      "probabilities": "saved"
     },
     "lstm": {
       "n": 2000,
-      "accuracy": 0.92,
-      "precision": 0.8998,
-      "recall": 0.9325,
-      "f1": 0.9159,
+      "accuracy": 0.9195,
+      "precision": 0.9151,
+      "recall": 0.9122,
+      "f1": 0.9137,
       "confusion": {
-        "tp": 871,
-        "tn": 969,
-        "fp": 97,
-        "fn": 63
+        "tp": 852,
+        "tn": 987,
+        "fp": 79,
+        "fn": 82
       },
-      "threshold": 0.26,
-      "seconds": 13.0
+      "threshold": 0.36,
+      "probabilities": "saved"
     },
     "bert": {
       "n": 2000,
@@ -50,21 +50,21 @@
         "fn": 53
       },
       "threshold": 0.46,
-      "seconds": 18.8
+      "probabilities": "saved"
     }
   },
   "majority_vote": {
     "n": 2000,
-    "accuracy": 0.9505,
-    "precision": 0.9418,
-    "recall": 0.9529,
-    "f1": 0.9473,
+    "accuracy": 0.9495,
+    "precision": 0.9436,
+    "recall": 0.9486,
+    "f1": 0.9461,
     "confusion": {
-      "tp": 890,
-      "tn": 1011,
-      "fp": 55,
-      "fn": 44
+      "tp": 886,
+      "tn": 1013,
+      "fp": 53,
+      "fn": 48
     }
   },
-  "all_three_agree": 0.8785
+  "all_three_agree": 0.879
 }

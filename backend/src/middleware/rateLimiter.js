@@ -12,4 +12,12 @@ const apiLimiter = rateLimit({
   },
 });
 
-module.exports = { apiLimiter };
+const readLimiter = rateLimit({
+  windowMs: config.rateLimit.windowMs,
+  limit: config.rateLimit.readMax,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many requests', message: 'Too many requests. Please wait a little.' },
+});
+
+module.exports = { apiLimiter, readLimiter };

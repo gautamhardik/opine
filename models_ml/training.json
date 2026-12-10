@@ -8,5 +8,7 @@
     "tweets": 0.8426,
     "yelp": 0.929,
     "mean": 0.8939
-  }
+  },
+  "threshold": 0.49,
+  "threshold_rule": "best mean per-domain balanced accuracy on validation (scripts/tune_thresholds.py)"
 }

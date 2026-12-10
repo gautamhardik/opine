@@ -111,6 +111,19 @@ def test_serving_matches_evaluation_script(loaded):
         (evaluate_imdb.eval_lstm, predictor.predict_lstm),
         (evaluate_imdb.eval_bert, predictor.predict_bert),
     ):
-        expected, _ = eval_fn(texts)
+        probs, threshold = eval_fn(texts)
+        expected = [int(p >= threshold) for p in probs]
         served = [int(serve_fn(t, record=False).label == "Positive") for t in texts]
         assert served == list(expected), serve_fn.__name__
+
+
+def test_served_thresholds_match_the_evaluation_reports(loaded):
+    import json
+
+    from app.api import routes
+
+    with open(routes.settings.RESULTS_PATH, encoding="utf-8") as f:
+        report = json.load(f)["models"]
+    assert abs(loaded.lr_threshold - report["lr"]["threshold"]) < 1e-9
+    assert abs(loaded.lstm_config["best_threshold"] - report["lstm"]["threshold"]) < 1e-9
+    assert abs(loaded.bert_threshold - report["bert"]["threshold"]) < 1e-9

@@ -114,6 +114,9 @@ function bindSeg(selector, key, attr) {
 }
 bindSeg('#metrics', 'metric', 'metric');
 bindSeg('#testSets', 'set', 'set');
+// Nothing to switch until the scorecard has loaded.
+const segButtons = document.querySelectorAll('.seg button');
+segButtons.forEach((b) => { b.disabled = true; });
 
 (async () => {
   try {
@@ -126,6 +129,7 @@ bindSeg('#testSets', 'set', 'set');
     });
     fillProfiles();
     renderBars();
+    segButtons.forEach((b) => { b.disabled = false; });
   } catch {
     bars.textContent = 'The scorecard is not available right now.';
   }

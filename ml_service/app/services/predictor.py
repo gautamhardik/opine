@@ -64,9 +64,9 @@ def predict_lr(text: str, record: bool = True) -> ModelPrediction:
 
     cleaned = preprocess_for_tfidf(text)
     features = vec.transform([cleaned])
-    proba = mdl.predict_proba(features)[0]
-    label_idx = int(np.argmax(proba))
-    confidence = float(proba[label_idx])
+    prob_pos = float(mdl.predict_proba(features)[0, 1])
+    label_idx = int(prob_pos >= model_manager.lr_threshold)
+    confidence = _normalize_conf(prob_pos, model_manager.lr_threshold)
     top_pos, top_neg = get_lr_important_words(cleaned, vec, mdl, features=features)
 
     latency_ms = (time.perf_counter() - start) * 1000
@@ -114,9 +114,10 @@ def predict_bert(text: str, record: bool = True) -> ModelPrediction:
     tok, mdl, dev = model_manager.bert_tokenizer, model_manager.bert_model, model_manager.device
     threshold = model_manager.bert_threshold
 
-    inputs = tok(preprocess_for_bert(text), return_tensors="pt", truncation=True, padding=True, max_length=128)
-    inputs = {k: v.to(dev) for k, v in inputs.items()}
+    # Fast tokenizers are not safe to call from several threads at once, so tokenize under the lock too.
     with _BERT_LOCK, torch.inference_mode():
+        inputs = tok(preprocess_for_bert(text), return_tensors="pt", truncation=True, padding=True, max_length=128)
+        inputs = {k: v.to(dev) for k, v in inputs.items()}
         logits = mdl(**inputs).logits
     prob_pos = float(torch.softmax(logits, dim=-1)[0, 1].cpu())
 

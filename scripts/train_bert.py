@@ -22,13 +22,13 @@ from pathlib import Path
 
 import numpy as np
 import torch
+import transformers
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ml_service"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from train_lr import domain_accuracy, load  # noqa: E402
-from train_lstm import best_threshold  # noqa: E402
+from train_lr import best_threshold, domain_accuracy, load  # noqa: E402
 
 from app.utils.preprocessing import preprocess_for_bert  # noqa: E402
 
@@ -159,9 +159,15 @@ def main() -> None:
     tok.save_pretrained(out)
     with open(out / "threshold.pkl", "wb") as f:
         pickle.dump({"threshold": thr}, f)
-    cfg = json.loads((src / "training_config.json").read_text(encoding="utf-8"))
+    old = json.loads((src / "training_config.json").read_text(encoding="utf-8"))
+    # The earlier IMDb-only fine-tune's settings and scores describe the starting
+    # checkpoint, not this model; keep them under their own key.
+    earlier = old.get("imdb_finetune") or {k: v for k, v in old.items() if k != "multidomain"}
+    cfg = {"imdb_finetune": earlier}
     cfg["multidomain"] = {
-        "start": "IMDb checkpoint (training_config above)",
+        "start": "IMDb checkpoint (imdb_finetune above)",
+        "torch": torch.__version__,
+        "transformers": transformers.__version__,
         "texts": len(xt),
         "per_domain": args.per_domain,
         "steps": steps,
