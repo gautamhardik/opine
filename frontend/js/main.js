@@ -61,18 +61,57 @@ import('./scene.js')
     scene = createScene(stage, {
       avoid: document.querySelector('.hero__copy'),
       onFallback: () => document.documentElement.classList.add('no-webgl'),
-      onLayout: ({ stacked, reelBottom }) => {
+      onLayout: ({ stacked, reelBottom, cx, cy, radius }) => {
         heroEl.classList.toggle('is-stacked', stacked);
         heroEl.style.setProperty('--stack-pad', `${Math.round(reelBottom + 28)}px`);
+        if (!stacked) placeTags(cx, cy, radius);
       },
     });
     if (scene) requestAnimationFrame(() => stage.classList.add('is-live'));
-    else $('#dragHint')?.remove();
   })
-  .catch(() => {
-    document.documentElement.classList.add('no-webgl');
-    $('#dragHint')?.remove();
-  });
+  .catch(() => document.documentElement.classList.add('no-webgl'));
+
+// Critic tags sit around the reel: upper left, right, below (offsets in reel radii). Each is kept
+// clear of the review box and inside the hero.
+const heroTags = $('#heroTags');
+const TAG_SPOTS = { lr: [-0.9, -0.6], lstm: [0.9, 0.28], bert: [0.05, 1.13] };
+function placeTags(cx, cy, radius) {
+  if (!heroTags) return;
+  // Too small a reel and the tags would cover it: leave them out, as on phones.
+  heroTags.hidden = radius < 150;
+  if (heroTags.hidden) return;
+  const box = heroEl.getBoundingClientRect();
+  const ticket = $('#composer')?.getBoundingClientRect();
+  const minLeft = ticket ? ticket.right - box.left + 16 : 16;
+  const maxRight = box.width - 16;
+  for (const tag of heroTags.children) {
+    const [dx, dy] = TAG_SPOTS[tag.dataset.critic] || [0, 0];
+    const half = tag.offsetWidth / 2;
+    const x = Math.min(maxRight - half, Math.max(minLeft + half, cx + dx * radius));
+    tag.style.setProperty('--x', `${Math.round(x)}px`);
+    tag.style.setProperty('--y', `${Math.round(cy + dy * radius)}px`);
+  }
+  heroTags.classList.add('is-placed');
+}
+// After a verdict the tags show each critic's call; before that, what each one does.
+function updateTags(models) {
+  if (!heroTags) return;
+  for (const tag of heroTags.children) {
+    const key = tag.dataset.critic;
+    const data = models[key];
+    const badge = tag.querySelector('i');
+    const note = tag.querySelector('small');
+    tag.classList.remove('is-positive', 'is-negative');
+    if (data && (data.label === 'Positive' || data.label === 'Negative')) {
+      tag.classList.add(data.label === 'Positive' ? 'is-positive' : 'is-negative');
+      badge.textContent = String(Math.round(Math.min(1, Math.max(0, Number(data.confidence) || 0)) * 100));
+      note.textContent = data.label;
+    } else {
+      badge.textContent = CRITICS[key].num;
+      note.textContent = 'no verdict';
+    }
+  }
+}
 
 splitWords($('#headline'));
 onReady();
@@ -377,6 +416,7 @@ function showResult(text, data, { scroll } = {}) {
   $('#votes').replaceChildren(...ORDER.map((k, i) => voteChip(models[k]?.label, i)));
   $('#critics').replaceChildren(...ORDER.map((k, i) => criticCard(k, models[k], majority, i)));
   annotate(text, models.lr);
+  updateTags(models);
 
   results.hidden = false;
   results.classList.remove('is-in');
