@@ -1,143 +1,229 @@
-import time
+import json
 import logging
-import traceback
-from fastapi import APIRouter, HTTPException
-from typing import Dict, Any, List
+import os
+import time
+from functools import lru_cache
+from typing import Any, Dict, List
 
+from fastapi import APIRouter, HTTPException
+
+from app.config import settings
 from app.schemas.prediction import (
+    ModelVersions,
+    OverallPrediction,
+    PredictMetadata,
     PredictRequest,
     PredictResponse,
-    OverallPrediction,
     TimingInfo,
-    PredictMetadata,
-    ModelVersions
 )
 from app.services.model_loader import model_manager
-from app.services.predictor import predict_lr, predict_lstm, predict_bert
+from app.services.predictor import has_known_words, median_latency_ms, predict_bert, predict_lr, predict_lstm
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-MODEL_VERSIONS = ModelVersions(
-    lr="1.0.0",
-    lstm="1.0.0",
-    bert="1.0.0"
-)
+MODEL_VERSIONS = ModelVersions(lr="1.0.0", lstm="1.0.0", bert="1.0.0")
+PREDICTORS = {"lr": predict_lr, "lstm": predict_lstm, "bert": predict_bert}
+DISPLAY_NAMES = {"lr": "Logistic Regression", "lstm": "Bi-LSTM", "bert": "BERT"}
+LOADED_KEYS = {"lr": "logistic_regression", "lstm": "lstm", "bert": "bert"}
+# Below this confidence (0.5 = at the decision threshold, 1.0 = as far from it as possible)
+# a verdict is treated as unsure.
+LOW_CONFIDENCE = 0.6
+
 
 @router.post("/predict", response_model=PredictResponse)
 def predict(request: PredictRequest):
-    start_time = time.perf_counter()
-    models_result = {}
-    
-    pos_count = 0
-    neg_count = 0
-    total_count = 0
+    start = time.perf_counter()
+    results: Dict[str, Any] = {}
     errors: List[Dict[str, str]] = []
-    
-    def try_predict(model_key: str, predict_fn, text: str):
-        nonlocal pos_count, neg_count, total_count
+
+    if not has_known_words(request.text):
+        raise HTTPException(status_code=422, detail="no_known_words")
+
+    for key in request.models:
         try:
-            result = predict_fn(text)
-            if result is None:
-                logger.warning(f"Model {model_key} returned None")
-                errors.append({"model": model_key, "error": "Inference unavailable"})
-                return
-            models_result[model_key] = result
-            total_count += 1
-            if result.label == "Positive":
-                pos_count += 1
-            else:
-                neg_count += 1
-        except Exception as e:
-            logger.error(f"Error during {model_key} inference: {str(e)}\n{traceback.format_exc()}")
-            errors.append({"model": model_key, "error": "Inference unavailable"})
-    
-    if "lr" in request.models:
-        try_predict("lr", predict_lr, request.text)
-    if "lstm" in request.models:
-        try_predict("lstm", predict_lstm, request.text)
-    if "bert" in request.models:
-        try_predict("bert", predict_bert, request.text)
-        
-    if total_count == 0:
-        error_summary = ", ".join([f"{err['model']}: {err['error']}" for err in errors])
-        raise HTTPException(status_code=503, detail=f"No models available: {error_summary}")
-        
-    total_valid = pos_count + neg_count
+            results[key] = PREDICTORS[key](request.text)
+        except Exception:
+            logger.exception("Inference failed for %s", key)
+            errors.append({"model": key, "error": "Inference unavailable"})
 
-    if total_valid == 0:
-        majority_label = "Unavailable"
-    elif pos_count > neg_count:
-        majority_label = "Positive"
-    elif neg_count > pos_count:
-        majority_label = "Negative"
+    if not results:
+        raise HTTPException(status_code=503, detail="No models available")
+
+    pos = sum(1 for r in results.values() if r.label == "Positive")
+    neg = len(results) - pos
+    if pos > neg:
+        label = "Positive"
+    elif neg > pos:
+        label = "Negative"
     else:
-        majority_label = "Mixed / No Consensus"
+        label = "Mixed / No Consensus"
 
-    agreement = f"{max(pos_count, neg_count)}/{total_valid}"
-    # Flag for Revio/TenantEase human-in-the-loop triage if negative, tied, or models disagree
-    needs_human_review = (
-        majority_label in ("Negative", "Mixed / No Consensus")
-        or max(pos_count, neg_count) < total_valid
-    )
-    
-    total_ms = (time.perf_counter() - start_time) * 1000
-    
     return PredictResponse(
         overall=OverallPrediction(
-            label=majority_label,
-            agreement=agreement,
-            needs_human_review=needs_human_review
+            label=label,
+            agreement=f"{max(pos, neg)}/{len(results)}",
+            # Worth a human look when the models disagree, one of them failed, or one is unsure.
+            needs_human_review=min(pos, neg) > 0
+            or bool(errors)
+            or any(r.confidence < LOW_CONFIDENCE for r in results.values()),
         ),
-        models=models_result,
-        timing=TimingInfo(total_ms=total_ms),
+        models=results,
+        timing=TimingInfo(total_ms=(time.perf_counter() - start) * 1000),
         metadata=PredictMetadata(model_versions=MODEL_VERSIONS),
-        errors=errors if errors else None
+        errors=errors or None,
     )
 
+
 @router.get("/health")
-async def health_check() -> Dict[str, Any]:
+def health_check() -> Dict[str, Any]:
+    loaded = model_manager.models_loaded
     return {
-        "status": "healthy",
-        "backend": False,
-        "ml_service": True,
-        "database": False,
-        "models_loaded": {
-            "logistic_regression": model_manager.models_loaded.get("logistic_regression", False),
-            "lstm": model_manager.models_loaded.get("lstm", False),
-            "bert": model_manager.models_loaded.get("bert", False)
-        },
-        "load_errors": model_manager.load_errors,
-        "version": "1.0.0"
+        "status": "healthy" if all(loaded.values()) else "degraded",
+        "models_loaded": dict(loaded),
+        "load_errors": {k: "failed to load" for k in model_manager.load_errors},
+        "version": settings.VERSION,
     }
 
+
 @router.get("/models")
-async def get_models() -> Dict[str, Any]:
+def get_models() -> Dict[str, Any]:
     return {
         "lr": {
             "name": "Logistic Regression (TF-IDF)",
             "type": "Machine Learning",
             "version": MODEL_VERSIONS.lr,
-            "description": "Bag-of-words classifier using TF-IDF features"
+            "description": "Word and bigram TF-IDF features with a linear classifier",
         },
         "lstm": {
             "name": "Bi-LSTM",
             "type": "Deep Learning",
             "version": MODEL_VERSIONS.lstm,
-            "description": "Bidirectional recurrent neural network"
+            "description": "Bidirectional LSTM over a learned word embedding",
         },
         "bert": {
             "name": "BERT (Fine-Tuned)",
             "type": "Transformer",
             "version": MODEL_VERSIONS.bert,
-            "description": "Fine-tuned contextual embedding model"
-        }
+            "description": "bert-base-uncased fine-tuned for binary sentiment",
+        },
     }
 
-@router.get("/model_metrics")
-async def get_model_metrics() -> Dict[str, Any]:
+
+def _dir_size(path: str) -> int:
+    if os.path.isfile(path):
+        return os.path.getsize(path)
+    total = 0
+    for root, _, files in os.walk(path):
+        total += sum(os.path.getsize(os.path.join(root, f)) for f in files)
+    return total
+
+
+@lru_cache(maxsize=1)
+def _static_model_facts() -> Dict[str, Dict[str, Any]]:
+    """Parameter counts and on-disk sizes, read from the loaded models."""
+    facts: Dict[str, Dict[str, Any]] = {k: {"params": None, "sizeBytes": None} for k in PREDICTORS}
+    if model_manager.models_loaded["logistic_regression"]:
+        m = model_manager.lr_model
+        facts["lr"] = {
+            "params": int(m.coef_.size + m.intercept_.size),
+            "sizeBytes": _dir_size(os.path.join(settings.MODELS_ML_DIR, "sentiment_model.pkl"))
+            + _dir_size(os.path.join(settings.MODELS_ML_DIR, "tfidf_vectorizer.pkl")),
+        }
+    if model_manager.models_loaded["lstm"]:
+        facts["lstm"] = {
+            "params": int(model_manager.lstm_model.count_params()),
+            "sizeBytes": _dir_size(os.path.join(settings.MODELS_LSTM_DIR, "best_lstm_model.keras")),
+        }
+    if model_manager.models_loaded["bert"]:
+        facts["bert"] = {
+            "params": int(sum(p.numel() for p in model_manager.bert_model.parameters())),
+            "sizeBytes": _dir_size(settings.MODELS_BERT_DIR),
+        }
+    return facts
+
+
+# Other kinds of text, measured with scripts/evaluate_imdb.py and stored next to RESULTS_PATH.
+# A missing file is skipped.
+EXTRA_TEST_SETS = (
+    ("restaurants", "Restaurant reviews (Yelp)", "yelp_test_2000.json"),
+    ("products", "Product reviews (Amazon)", "amazon_test_2000.json"),
+    ("tweets", "Tweets", "tweets_test_2000.json"),
+)
+
+
+def _test_set(key: str, label: str, report: Dict[str, Any], model_key: str) -> Dict[str, Any] | None:
+    m = report.get("models", {}).get(model_key)
+    if not m:
+        return None
     return {
-        # Minimal mock payload for now, database will hold the real ones
-        "status": "Not implemented here, served by DB via Gateway"
+        "key": key,
+        "label": label,
+        "n": m["n"],
+        "baseline": round(report.get("majority_class_accuracy", 0.5) * 100, 2),
+        **{k: round(m[k] * 100, 2) for k in ("accuracy", "precision", "recall", "f1")},
     }
+
+
+def _extra_reports() -> List[tuple]:
+    folder = os.path.dirname(settings.RESULTS_PATH)
+    reports = []
+    for key, label, name in EXTRA_TEST_SETS:
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                reports.append((key, label, json.load(f)))
+        except (OSError, ValueError):
+            continue
+    return reports
+
+
+@router.get("/metrics")
+def get_metrics() -> List[Dict[str, Any]]:
+    """Accuracy on the IMDb test set (results/imdb_test.json) and other test sets, plus live facts."""
+    try:
+        with open(settings.RESULTS_PATH, encoding="utf-8") as f:
+            report = json.load(f)
+    except (OSError, ValueError) as err:
+        logger.exception("Could not read %s", settings.RESULTS_PATH)
+        raise HTTPException(status_code=503, detail="Evaluation results unavailable") from err
+
+    facts = _static_model_facts() if any(model_manager.models_loaded.values()) else {}
+    try:
+        return _metric_rows(report, facts, _extra_reports())
+    except (KeyError, TypeError, AttributeError) as err:
+        logger.exception("Malformed %s", settings.RESULTS_PATH)
+        raise HTTPException(status_code=503, detail="Evaluation results unavailable") from err
+
+
+def _metric_rows(
+    report: Dict[str, Any], facts: Dict[str, Dict[str, Any]], extra: List[tuple] = ()
+) -> List[Dict[str, Any]]:
+    rows = []
+    for key, name in DISPLAY_NAMES.items():
+        m = report.get("models", {}).get(key)
+        if not m:
+            continue
+        rows.append(
+            {
+                "modelKey": key,
+                "modelName": name,
+                "accuracy": round(m["accuracy"] * 100, 2),
+                "precision": round(m["precision"] * 100, 2),
+                "recall": round(m["recall"] * 100, 2),
+                "f1": round(m["f1"] * 100, 2),
+                "threshold": m.get("threshold"),
+                "evaluatedOn": f"{report.get('dataset', 'IMDb')} {report.get('split', 'test')} split, n={m['n']}",
+                "inferenceMs": median_latency_ms(key),
+                "loaded": model_manager.models_loaded[LOADED_KEYS[key]],
+                **facts.get(key, {}),
+            }
+        )
+        sets = [_test_set("films", "Film reviews (IMDb)", report, key)]
+        for set_key, label, other in extra:
+            try:
+                sets.append(_test_set(set_key, label, other, key))
+            except (KeyError, TypeError, AttributeError):
+                logger.warning("Skipping malformed %s results", set_key)
+        rows[-1]["testSets"] = [t for t in sets if t]
+    return rows

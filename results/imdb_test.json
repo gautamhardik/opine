@@ -1,0 +1,70 @@
+{
+  "dataset": "stanfordnlp/imdb (Maas et al., 2011)",
+  "split": "test",
+  "n_reviews": 25000,
+  "sampled": false,
+  "majority_class_accuracy": 0.5,
+  "keras_backend": "torch",
+  "models_root": ".",
+  "models": {
+    "lr": {
+      "n": 25000,
+      "accuracy": 0.8882,
+      "precision": 0.8915,
+      "recall": 0.8839,
+      "f1": 0.8877,
+      "confusion": {
+        "tp": 11049,
+        "tn": 11155,
+        "fp": 1345,
+        "fn": 1451
+      },
+      "threshold": 0.49,
+      "probabilities": "saved"
+    },
+    "lstm": {
+      "n": 25000,
+      "accuracy": 0.862,
+      "precision": 0.8839,
+      "recall": 0.8334,
+      "f1": 0.8579,
+      "confusion": {
+        "tp": 10418,
+        "tn": 11132,
+        "fp": 1368,
+        "fn": 2082
+      },
+      "threshold": 0.36,
+      "probabilities": "saved"
+    },
+    "bert": {
+      "n": 25000,
+      "accuracy": 0.8954,
+      "precision": 0.8791,
+      "recall": 0.917,
+      "f1": 0.8977,
+      "confusion": {
+        "tp": 11463,
+        "tn": 10923,
+        "fp": 1577,
+        "fn": 1037
+      },
+      "threshold": 0.46,
+      "probabilities": "saved"
+    }
+  },
+  "majority_vote": {
+    "n": 25000,
+    "accuracy": 0.9044,
+    "precision": 0.909,
+    "recall": 0.8989,
+    "f1": 0.9039,
+    "confusion": {
+      "tp": 11236,
+      "tn": 11375,
+      "fp": 1125,
+      "fn": 1264
+    }
+  },
+  "all_three_agree": 0.8013
+}
