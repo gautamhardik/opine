@@ -1,4 +1,6 @@
 import { countUp, magnetic, onReady, reducedMotion, revealOnScroll, splitChars, splitWords, stickyHeader } from './motion.js';
+import { createMarquee } from './marquee.js';
+import { REVIEW_BANK } from './reviews.js';
 
 const API = '/api/v1';
 const MIN_CHARS = 10;
@@ -18,7 +20,7 @@ const SAMPLES = {
   brutal:
     'Stopped charging after nine days. Support sent me in circles for a week, the replacement arrived scratched, and the premium case feels like a cereal box. Save your money.',
   sarcastic:
-    'Oh great, another three-hour superhero epic where nothing happens. I just loved checking my watch every ten minutes. Truly a masterpiece of falling asleep.',
+    'Great, my brand new phone already has a cracked screen. Just what I wanted.',
   mixed:
     'The room was spotless and the harbour view was unreal, but the walls are paper thin and breakfast ran out by eight. Lovely for a night, not for a week.',
 };
@@ -52,66 +54,27 @@ const fmt = new Intl.NumberFormat('en');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Hero ----------
-// The 3D stage loads in parallel; the page works without it.
-const stage = $('#stage');
+// The marquee in the hero shows what's on, that the critics are reading, then the verdict.
 const heroEl = document.querySelector('.hero');
-let scene = null;
-import('./scene.js')
-  .then(({ createScene }) => {
-    scene = createScene(stage, {
-      avoid: document.querySelector('.hero__copy'),
-      onFallback: () => document.documentElement.classList.add('no-webgl'),
-      onLayout: ({ stacked, reelBottom, cx, cy, radius }) => {
-        heroEl.classList.toggle('is-stacked', stacked);
-        heroEl.style.setProperty('--stack-pad', `${Math.round(reelBottom + 28)}px`);
-        if (!stacked) placeTags(cx, cy, radius);
-      },
-    });
-    if (scene) requestAnimationFrame(() => stage.classList.add('is-live'));
-  })
-  .catch(() => document.documentElement.classList.add('no-webgl'));
+const marquee = createMarquee($('#marquee'));
 
-// Critic tags sit around the reel: upper left, right, below (offsets in reel radii). Each is kept
-// clear of the review box and inside the hero.
-const heroTags = $('#heroTags');
-const TAG_SPOTS = { lr: [-0.9, -0.6], lstm: [0.9, 0.28], bert: [0.05, 1.13] };
-function placeTags(cx, cy, radius) {
-  if (!heroTags) return;
-  // Too small a reel and the tags would cover it: leave them out, as on phones.
-  heroTags.hidden = radius < 150;
-  if (heroTags.hidden) return;
-  const box = heroEl.getBoundingClientRect();
-  const ticket = $('#composer')?.getBoundingClientRect();
-  const minLeft = ticket ? ticket.right - box.left + 16 : 16;
-  const maxRight = box.width - 16;
-  for (const tag of heroTags.children) {
-    const [dx, dy] = TAG_SPOTS[tag.dataset.critic] || [0, 0];
-    const half = tag.offsetWidth / 2;
-    const x = Math.min(maxRight - half, Math.max(minLeft + half, cx + dx * radius));
-    tag.style.setProperty('--x', `${Math.round(x)}px`);
-    tag.style.setProperty('--y', `${Math.round(cy + dy * radius)}px`);
-  }
-  heroTags.classList.add('is-placed');
+// Keep the stage spotlight on the sign: centre it on the sign and size it to the sign at any width.
+const stageBg = heroEl.querySelector('.stage-bg');
+const signFrame = document.querySelector('#marquee .marquee__frame');
+function aimSpotlight() {
+  if (!stageBg || !signFrame) return;
+  const hero = heroEl.getBoundingClientRect();
+  const sign = signFrame.getBoundingClientRect();
+  if (!hero.width || !sign.width) return;
+  const centre = ((sign.left + sign.width / 2 - hero.left) / hero.width) * 100;
+  stageBg.style.setProperty('--spot-x', `${centre.toFixed(2)}%`);
+  stageBg.style.setProperty('--spot-w', `${Math.round(sign.width * 1.3)}px`);
 }
-// After a verdict the tags show each critic's call; before that, what each one does.
-function updateTags(models) {
-  if (!heroTags) return;
-  for (const tag of heroTags.children) {
-    const key = tag.dataset.critic;
-    const data = models[key];
-    const badge = tag.querySelector('i');
-    const note = tag.querySelector('small');
-    tag.classList.remove('is-positive', 'is-negative');
-    if (data && (data.label === 'Positive' || data.label === 'Negative')) {
-      tag.classList.add(data.label === 'Positive' ? 'is-positive' : 'is-negative');
-      badge.textContent = String(Math.round(Math.min(1, Math.max(0, Number(data.confidence) || 0)) * 100));
-      note.textContent = data.label;
-    } else {
-      badge.textContent = CRITICS[key].num;
-      note.textContent = 'no verdict';
-    }
-  }
+if (stageBg && signFrame && 'ResizeObserver' in window) {
+  new ResizeObserver(aimSpotlight).observe(heroEl);
+  new ResizeObserver(aimSpotlight).observe(signFrame);
 }
+aimSpotlight();
 
 splitWords($('#headline'));
 onReady();
@@ -141,6 +104,50 @@ input.addEventListener('keydown', (e) => {
     form.requestSubmit();
   }
 });
+// The dice: a random review from the bank. A shuffled deck, so nothing repeats until all 30 have come up.
+const dice = $('#diceBtn');
+const cube = $('#diceCube');
+const rolled = $('#rolled');
+let deck = [];
+let diceTimer = 0;
+// Cube rotation that brings each face to the front.
+const FACE_TURN = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
+let turnX = 0;
+let turnY = 0;
+function drawReview() {
+  if (!deck.length) {
+    deck = REVIEW_BANK.map((_, i) => i);
+    for (let i = deck.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    // Never deal the review that is already in the box.
+    if (REVIEW_BANK[deck[deck.length - 1]].text === input.value) deck.unshift(deck.pop());
+  }
+  return REVIEW_BANK[deck.pop()];
+}
+function rollTo(face) {
+  const [fx, fy] = FACE_TURN[face];
+  const spins = reducedMotion() ? 0 : 2;
+  // Always tumble forward: next multiple of 360 plus extra turns, then the face's own angle.
+  turnX = Math.ceil(turnX / 360) * 360 + spins * 360 + fx;
+  turnY = Math.ceil(turnY / 360) * 360 + spins * 360 + fy;
+  cube.style.setProperty('--dx', `${turnX}deg`);
+  cube.style.setProperty('--dy', `${turnY}deg`);
+}
+dice?.addEventListener('click', () => {
+  const pick = drawReview();
+  rollTo(1 + Math.floor(Math.random() * 6));
+  input.value = pick.text;
+  updateCounter();
+  errorBox.textContent = '';
+  rolled.textContent = `Rolled: ${pick.kind.toLowerCase()}`;
+  announce(`Rolled a ${pick.kind.toLowerCase()} review.`);
+  clearTimeout(diceTimer);
+  diceTimer = setTimeout(() => { rolled.textContent = ''; }, 3500);
+  input.focus();
+});
+
 document.querySelectorAll('[data-sample]').forEach((chip) =>
   chip.addEventListener('click', () => {
     input.value = SAMPLES[chip.dataset.sample];
@@ -194,7 +201,7 @@ form.addEventListener('submit', async (e) => {
   errorBox.textContent = '';
   busy = true;
   submitBtn.setAttribute('aria-busy', 'true');
-  scene?.reading();
+  marquee?.reading();
   startStatus();
   announce('The critics are reading your review.');
   const started = performance.now();
@@ -226,12 +233,12 @@ form.addEventListener('submit', async (e) => {
     if (!body.models || !Object.keys(body.models).length) {
       throw new Error('The critics did not send back a verdict. Try again in a moment.');
     }
-    // Let the reel spin for a beat even when the answer is instant.
+    // Let the board show "reading" for a beat even when the answer is instant.
     await sleep(Math.max(0, 900 - (performance.now() - started)));
     saveRecent(text, body);
     showResult(text, body, { scroll: true });
   } catch (err) {
-    scene?.idle();
+    marquee?.idle();
     errorBox.textContent = err.message || 'Something went wrong. Try again in a moment.';
   } finally {
     clearTimeout(timer);
@@ -278,11 +285,73 @@ function ring(confidence) {
   return svg;
 }
 
-function criticCard(key, data, majority, i) {
+// ---------- Result panels: how each critic read *this* review (real data only) ----------
+const firstWords = (text, n) =>
+  text
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, ''))
+    .filter(Boolean)
+    .slice(0, n)
+    .map((w) => (w.length > 11 ? `${w.slice(0, 10)}…` : w));
+
+function stageFor(key, data, text) {
+  const stage = el('div', { class: 'critic__stage', 'aria-hidden': 'true' });
+  const conf = Math.min(1, Math.max(0, Number(data.confidence) || 0));
+  const words = text.split(/\s+/).filter(Boolean).length;
+  if (key === 'lr') {
+    // Its real most influential words, then the evidence leaning to its verdict.
+    const pos = (data.top_positive_words || []).slice(0, 4);
+    const neg = (data.top_negative_words || []).slice(0, 3);
+    const chips = el('div', { class: 'rs-chips' }, [
+      ...pos.map((w, i) => el('span', { class: 'rs-chip is-pos', style: `--d:${i}`, text: w })),
+      ...neg.map((w, i) => el('span', { class: 'rs-chip is-neg', style: `--d:${i + pos.length}`, text: w })),
+    ]);
+    if (!pos.length && !neg.length) chips.append(el('span', { class: 'rs-note', text: 'No strong words either way' }));
+    const lean = data.label === 'Positive' ? 'is-pos' : 'is-neg';
+    stage.append(
+      chips,
+      el('div', { class: `rs-meter ${lean}`, style: `--c:${conf}` }, [el('span', { class: 'rs-meter__mid' }), el('span', { class: 'rs-meter__fill' })]),
+      el('span', { class: 'rs-cap', text: `weighed the words · ${Math.round(conf * 100)}% sure` }),
+    );
+  } else if (key === 'lstm') {
+    // Your first words, read forwards and then backwards.
+    const ws = firstWords(text, 6);
+    stage.append(
+      el('div', { class: 'rs-seq', style: `--n:${ws.length}` }, ws.map((w, i) => el('span', { style: `--i:${i}`, text: w }))),
+      el('div', { class: 'rs-mem' }, [el('span', { class: 'is-fwd' }), el('span', { class: 'is-bwd' })]),
+      el('span', { class: 'rs-cap', text: `read ${words > 300 ? 'the first 300' : `all ${fmt.format(words)}`} words, both ways` }),
+    );
+  } else {
+    // Your first words, each linked to every other (how attention works; not its actual weights).
+    const ws = firstWords(text, 5);
+    const W = 320;
+    const xs = ws.map((_, i) => Math.round(((i + 0.5) * W) / Math.max(1, ws.length)));
+    const svg = svgEl('svg', { class: 'rs-att', viewBox: `0 0 ${W} 110`, preserveAspectRatio: 'xMidYMid meet' });
+    let d = 0;
+    for (let a = 0; a < ws.length; a += 1) {
+      for (let b = a + 1; b < ws.length; b += 1) {
+        const h = (xs[b] - xs[a]) * 0.5 + 8;
+        svg.append(svgEl('path', { d: `M${xs[a]} 82 Q${(xs[a] + xs[b]) / 2} ${82 - h} ${xs[b]} 82`, style: `--d:${d}` }));
+        d += 1;
+      }
+    }
+    ws.forEach((w, i) => {
+      const t = svgEl('text', { x: xs[i], y: 102 });
+      t.textContent = w;
+      svg.append(t);
+    });
+    stage.append(svg, el('span', { class: 'rs-cap', text: words > 95 ? 'every word against every other · first 128 pieces' : 'every word against every other' }));
+  }
+  return stage;
+}
+
+function criticCard(key, data, majority, i, text = '') {
   const meta = CRITICS[key];
   const card = el('article', { class: 'critic', style: `--i:${i}` });
   if (!data) {
-    card.append(
+    const empty = el('div', { class: 'critic__body' });
+    card.append(empty);
+    empty.append(
       el('div', { class: 'critic__top' }, [
         el('div', {}, [el('span', { class: 'mono critic__num', text: meta.num }), el('h3', { class: 'critic__name', text: meta.name }), el('p', { class: 'critic__model', text: meta.model })]),
         el('span', { class: 'pill', text: 'No verdict' }),
@@ -297,8 +366,11 @@ function criticCard(key, data, majority, i) {
   if (dissent) card.classList.add('is-dissent');
 
   const pills = el('span', { class: `pill ${tone}`, text: data.label });
-  if (dissent) card.append(el('span', { class: 'critic__tag', text: 'Dissents' }));
-  card.append(
+  const stage = stageFor(key, data, text);
+  if (dissent) stage.append(el('span', { class: 'critic__tag', text: 'Dissents' }));
+  const body = el('div', { class: 'critic__body' });
+  card.append(stage, body);
+  body.append(
     el('div', { class: 'critic__top' }, [
       el('div', {}, [el('span', { class: 'mono critic__num', text: meta.num }), el('h3', { class: 'critic__name', text: meta.name }), el('p', { class: 'critic__model', text: meta.model })]),
       pills,
@@ -314,7 +386,7 @@ function criticCard(key, data, majority, i) {
   const pos = data.top_positive_words || [];
   const neg = data.top_negative_words || [];
   if (pos.length || neg.length) {
-    card.append(
+    body.append(
       el('div', { class: 'words', role: 'group', 'aria-label': 'Most influential words' }, [
         ...pos.slice(0, 4).map((w) => el('span', { class: 'word is-positive', text: w })),
         ...neg.slice(0, 4).map((w) => el('span', { class: 'word is-negative', text: w })),
@@ -414,9 +486,8 @@ function showResult(text, data, { scroll } = {}) {
   }
 
   $('#votes').replaceChildren(...ORDER.map((k, i) => voteChip(models[k]?.label, i)));
-  $('#critics').replaceChildren(...ORDER.map((k, i) => criticCard(k, models[k], majority, i)));
+  $('#critics').replaceChildren(...ORDER.map((k, i) => criticCard(k, models[k], majority, i, text)));
   annotate(text, models.lr);
-  updateTags(models);
 
   results.hidden = false;
   results.classList.remove('is-in');
@@ -429,9 +500,8 @@ function showResult(text, data, { scroll } = {}) {
     results.querySelectorAll('.conf-num').forEach((n) => countUp(n, Number(n.dataset.value), { suffix: '%', duration: 1300 }));
   }, 650);
 
-  const unanimous = majority.total === 3 && (majority.pos === 3 || majority.neg === 3);
   if (scroll) announce(`Verdict: ${shown}. ${$('#verdictSub').textContent}`);
-  scene?.verdict(ORDER.map((k) => models[k]?.label || null), { unanimous });
+  marquee?.verdict(ORDER.map((k) => models[k]?.label || null));
 
   if (scroll) {
     results.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
@@ -441,7 +511,7 @@ function showResult(text, data, { scroll } = {}) {
 }
 
 $('#againBtn').addEventListener('click', () => {
-  scene?.idle();
+  marquee?.idle();
   window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
   setTimeout(() => {
     input.focus({ preventScroll: true });
@@ -497,6 +567,35 @@ function renderRecent() {
     }),
   );
 }
+// Clear history: removes the saved takes from this browser, with a few seconds to undo.
+let undoTimer = 0;
+let lastCleared = null;
+$('#clearRecent')?.addEventListener('click', () => {
+  lastCleared = localStorage.getItem(RECENT_KEY);
+  localStorage.removeItem(RECENT_KEY);
+  $('#recentList').replaceChildren();
+  $('#clearRecent').hidden = true;
+  $('#recentCleared').hidden = false;
+  announce('History cleared.');
+  $('#undoClear').focus();
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => {
+    lastCleared = null;
+    $('#recentCleared').hidden = true;
+    $('#clearRecent').hidden = false;
+    renderRecent();
+  }, 6000);
+});
+$('#undoClear')?.addEventListener('click', () => {
+  clearTimeout(undoTimer);
+  if (lastCleared) localStorage.setItem(RECENT_KEY, lastCleared);
+  lastCleared = null;
+  $('#recentCleared').hidden = true;
+  $('#clearRecent').hidden = false;
+  renderRecent();
+  announce('History restored.');
+});
+
 try {
   renderRecent();
 } catch {
@@ -514,6 +613,16 @@ try {
     const sets = rows[0]?.testSets?.length || 0;
     if (sets > 1) $('#footerScoresTitle').textContent = `Average over ${sets} test sets`;
     const acc = (r) => (sets > 1 ? r.testSets.reduce((t, x) => t + x.accuracy, 0) / r.testSets.length : r.accuracy);
+    // The panel cards under the hero count up to the same figures.
+    rows.forEach((r) => {
+      const node = document.querySelector(`[data-acc="${r.modelKey}"]`);
+      if (!node) return;
+      node.parentElement.classList.add('is-loaded');
+      const show = () => countUp(node, acc(r), { decimals: 1, suffix: '%', duration: 1200 });
+      const card = node.closest('.reveal');
+      if (!card || card.classList.contains('is-visible')) show();
+      else card.addEventListener('revealed', show, { once: true });
+    });
     list.replaceChildren(
       ...rows.map((r) => el('li', { text: `${CRITICS[r.modelKey]?.name || r.modelName}: ${acc(r).toFixed(1)}% accurate` })),
       el('li', {}, [el('a', { href: 'inside.html#scorecard', text: 'Full scorecard' })]),
