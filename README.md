@@ -14,13 +14,13 @@
 
 [Live demo](https://hardik-25-opine.hf.space/) · [Results](#results) · [Run it](#run-it-locally) · [API](#api)
 
-https://github.com/user-attachments/assets/5c47cc05-40f5-4e9a-ad10-e32d959c6cc8
+<img src="assets/home.jpg" width="860" alt="The opine home page: a review box on a theatre stage under a marquee sign reading Your review, 3 critics, 1 verdict">
 
 </div>
 
 ## What it does
 
-Paste a review of anything and the app runs it through three models that work in very different ways:
+Paste a review of anything (or pick a sample, or roll the dice for a random one) and the app runs it through three models that work in very different ways:
 
 | Model | How it reads the review |
 |---|---|
@@ -29,6 +29,14 @@ Paste a review of anything and the app runs it through three models that work in
 | **BERT** ("The Contextualist") | Reads every word in the context of every other word (first 128 word pieces) |
 
 You get each model's verdict, its confidence and its response time, plus a majority verdict. When the models disagree, one of them is unsure (confidence below 0.6) or one fails, the review is flagged for a human look. Confidence runs from 0.5 (right at a model's decision threshold) to 1.0 (as far from it as possible), the same scale for all three models. Text with no words the models know (emoji, numbers, Chinese or Japanese script) is rejected instead of guessed at. Other languages written in the Latin alphabet are not detected: they get an English-trained guess, which is unreliable. Disagreements are the interesting part: sarcasm, mixed reviews and negation trip up the simpler models first.
+
+| A split verdict | How it works |
+|---|---|
+| <img src="assets/verdict.jpg" alt="A sarcastic review: two critics say positive, the Contextualist disagrees, flagged as a split decision"> | <img src="assets/critics.jpg" alt="The How it works page: the three critics as 3D shapes under a spotlight, with a live sample"> |
+
+- **The verdict page** shows each critic's label, confidence and time, a small picture of how it read the review (weighted words and phrases, word by word in both directions, every word against every other), and the words that swayed the Statistician, highlighted in your review.
+- **Recent takes** are kept in your browser only (local storage) and can be cleared with one click. Nothing is stored on the server.
+- **How it works** introduces the three critics, walks through how a verdict happens, and shows a scorecard you can switch by dataset (films, businesses, products, tweets) and metric (accuracy, precision, recall, F1).
 
 ## Results
 
@@ -198,7 +206,7 @@ curl -s http://localhost:7860/api/v1/predict \
 ```
 backend/            Express gateway (src/) and its tests (test/)
 ml_service/         FastAPI model service: app/api, app/services, app/utils
-frontend/           Static site: index.html (analyser), inside.html (how it works)
+frontend/           Static site: index.html (analyser), inside.html (how it works), self-hosted fonts and three.js
 models_ml/          TF-IDF vectoriser and logistic regression (Git LFS)
 models_lstm/        Bi-LSTM Keras model (Git LFS)
 models_bert/tuned/  Fine-tuned BERT weights, tokenizer and threshold (Git LFS)
@@ -206,13 +214,14 @@ data/               Bi-LSTM tokenizer and config
 results/            Evaluation output: one file per test set; imdb_only_models/ holds the earlier film-only models' results
 scripts/            Training (build_training_data, train_lr, train_lstm, train_bert) and evaluation (evaluate_imdb)
 tests/              Model service tests
+assets/             Screenshots for this README
 Dockerfile          One image: nginx + gateway + model service under supervisord
 ```
 
 ## Limitations
 
 - English only. Trained on reviews of films, businesses and products plus tweets; other kinds of text (news, emails, long essays) have not been measured.
-- Binary output: there is no neutral class. A "Mixed / No Consensus" verdict only means the models disagreed.
+- Binary output: there is no neutral class. A "Split decision" only means the models disagreed, not that the review is neutral.
 - BERT reads the first 128 word pieces of a review.
 - The first BERT fine-tune (IMDb) predates the training scripts in this repository, so what it was trained on is not recorded.
 
@@ -222,7 +231,8 @@ Dockerfile          One image: nginx + gateway + model service under supervisord
 - **Yelp and Amazon polarity**: Xiang Zhang, Junbo Zhao and Yann LeCun. *Character-level Convolutional Networks for Text Classification.* NeurIPS 2015. Loaded from [`fancyzhx/yelp_polarity`](https://huggingface.co/datasets/fancyzhx/yelp_polarity) and [`fancyzhx/amazon_polarity`](https://huggingface.co/datasets/fancyzhx/amazon_polarity).
 - **TweetEval sentiment**: Francesco Barbieri, Jose Camacho-Collados, Leonardo Neves and Luis Espinosa-Anke. *TweetEval: Unified Benchmark and Comparative Evaluation for Tweet Classification.* Findings of EMNLP 2020 (data from SemEval-2017 Task 4). Loaded from [`cardiffnlp/tweet_eval`](https://huggingface.co/datasets/cardiffnlp/tweet_eval).
 - **BERT**: `bert-base-uncased` by Google (Apache 2.0), via Hugging Face Transformers.
-- Libraries: scikit-learn, NLTK (stopwords, WordNet), Keras, PyTorch, Hugging Face Transformers and Datasets, FastAPI, Express, nginx.
+- Libraries: scikit-learn, NLTK (stopwords, WordNet), Keras, PyTorch, Hugging Face Transformers and Datasets, FastAPI, Express, nginx, three.js (MIT, for the 3D critics).
+- Fonts (SIL Open Font Licence, self-hosted): Instrument Serif, Inter Tight, Manrope (logo) and JetBrains Mono.
 - None of these datasets is redistributed here; see each dataset page for its terms of use.
 
 My own work: the application, the training and fine-tuning of the three models, the training and evaluation scripts and the deployment. BERT's base weights and the libraries above are not.
