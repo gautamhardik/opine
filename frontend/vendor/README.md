@@ -13,4 +13,4 @@ npm install --no-save three@0.187.0 esbuild
 npx esbuild scripts/three-entry.js --bundle --format=esm --minify --legal-comments=eof --outfile=frontend/vendor/three.min.js
 ```
 
-When `frontend/js/scene.js` imports something new from three.js, add it to `scripts/three-entry.js` and rebuild.
+When `frontend/js/critics3d.js` imports something new from three.js, add it to `scripts/three-entry.js` and rebuild.

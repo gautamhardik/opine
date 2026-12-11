@@ -8,11 +8,13 @@
   <meta name="theme-color" content="#14121c">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/opine.css">
   <script src="js/boot.js"></script>
   <script type="module" src="js/main.js"></script>
 </head>
-<body>
+<body class="page-home">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <defs>
       <mask id="reel-holes" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
@@ -35,37 +37,48 @@
   <header class="site-header" id="siteHeader">
     <div class="wrap site-header__inner">
       <a class="wordmark" href="./" aria-label="opine, home">
-        <svg class="wordmark__reel" aria-hidden="true"><use href="#reel"/></svg><span>pine</span>
+        <svg class="wordmark__reel" aria-hidden="true"><use href="#reel"/></svg><span>pine</span><svg class="wordmark__wave" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M-25 5 q6.25 -4 12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0"/></svg>
       </a>
       <nav class="nav" aria-label="Main">
         <a class="nav__hide-sm" href="./" aria-current="page">Try it</a>
         <a href="inside.html">How it works</a>
-        <a class="nav__hide-sm" href="https://github.com/gautamhardik/Sentiment-Analysis" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="nav__hide-sm" href="https://github.com/gautamhardik/opine" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </div>
   </header>
 
   <main>
     <section class="hero" aria-labelledby="headline">
-      <canvas class="hero__stage" id="stage" aria-hidden="true"></canvas>
-      <svg class="hero__fallback" viewBox="0 0 64 64" aria-hidden="true" style="color:#2a2538"><use href="#reel"/></svg>
-      <div class="hero__vignette"></div>
-      <div class="hero__grain"></div>
-      <div class="hero__tags" id="heroTags" aria-hidden="true">
-        <div class="ctag" data-critic="lr"><i>01</i><span>Statistician<small>counts words</small></span></div>
-        <div class="ctag" data-critic="lstm"><i>02</i><span>Sequentialist<small>reads in order</small></span></div>
-        <div class="ctag" data-critic="bert"><i>03</i><span>Contextualist<small>reads in context</small></span></div>
+      <div class="stage-bg" aria-hidden="true">
+        <div class="stage-bg__wall"></div><div class="stage-bg__stars"></div><div class="stage-bg__haze"></div>
+        <div class="stage-bg__floorwrap"><div class="stage-bg__floor"></div></div>
+        <div class="stage-bg__cone"></div><div class="stage-bg__pool"></div><div class="stage-bg__shade"></div>
+        <div class="stage-bg__wing stage-bg__wing--l"></div><div class="stage-bg__wing stage-bg__wing--r"></div>
+        <div class="stage-bg__pelmet"></div><div class="stage-bg__grain"></div>
       </div>
+      <div class="curtains" aria-hidden="true"><div class="curtains__panel curtains__panel--l"></div><div class="curtains__panel curtains__panel--r"></div></div>
+      <div class="hero__grain"></div>
 
       <div class="wrap hero__content">
+        <div class="marquee" id="marquee" aria-hidden="true">
+          <div class="marquee__crown"><span class="marquee__crown-text">Now showing</span></div>
+          <div class="marquee__frame">
+            <div class="marquee__bulbs"></div>
+            <div class="marquee__board">
+              <div class="marquee__row">YOUR REVIEW</div>
+              <div class="marquee__row is-accent">3 CRITICS</div>
+              <div class="marquee__row">1 VERDICT</div>
+            </div>
+          </div>
+          <div class="marquee__legs"><span></span><span></span></div>
+        </div>
         <div class="hero__copy">
           <h1 class="headline" id="headline" data-split><span class="headline__line">Three critics.</span> <span class="headline__line">One review.</span></h1>
           <p class="lede">Paste a review of anything and see where three sentiment models agree, and where they don’t.</p>
         </div>
 
         <form class="ticket" id="composer" method="post" action="./" novalidate>
-          <div class="ticket__head mono"><span class="counter" id="counter">0 / 5,000</span></div>
-          <div class="ticket__field">
+                    <div class="ticket__field">
             <label class="sr-only" for="review">Your review</label>
             <textarea id="review" name="review" maxlength="5000" placeholder="The plot was thin, but I couldn’t stop smiling for two hours…" aria-describedby="reviewError"></textarea>
           </div>
@@ -79,12 +92,19 @@
               <button class="chip" type="button" data-sample="brutal"><span class="chip__dot" style="background:var(--coral)"></span>Brutal</button>
               <button class="chip" type="button" data-sample="sarcastic"><span class="chip__dot" style="background:var(--sun)"></span>Sarcastic</button>
               <button class="chip" type="button" data-sample="mixed"><span class="chip__dot" style="background:#9b8fd6"></span>Mixed</button>
+              <button class="die" type="button" id="diceBtn" aria-label="Generate random query or review" data-tip="Generate random query or review">
+                <span class="die__tilt" aria-hidden="true"><span class="die__cube" id="diceCube"><span class="die__face die__face--1"><i class="pip pip--c"></i></span><span class="die__face die__face--2"><i class="pip pip--tl"></i><i class="pip pip--br"></i></span><span class="die__face die__face--3"><i class="pip pip--tl"></i><i class="pip pip--c"></i><i class="pip pip--br"></i></span><span class="die__face die__face--4"><i class="pip pip--tl"></i><i class="pip pip--tr"></i><i class="pip pip--bl"></i><i class="pip pip--br"></i></span><span class="die__face die__face--5"><i class="pip pip--tl"></i><i class="pip pip--tr"></i><i class="pip pip--c"></i><i class="pip pip--bl"></i><i class="pip pip--br"></i></span><span class="die__face die__face--6"><i class="pip pip--tl"></i><i class="pip pip--tr"></i><i class="pip pip--ml"></i><i class="pip pip--mr"></i><i class="pip pip--bl"></i><i class="pip pip--br"></i></span></span></span>
+              </button>
             </div>
-            <button class="btn" type="submit" id="submitBtn" disabled>
-              <svg class="btn__icon" viewBox="0 0 64 64" aria-hidden="true" style="color:var(--cream)"><use href="#reel"/></svg>
-              <span>Ask the critics</span>
-              <kbd aria-hidden="true">Ctrl ↵</kbd>
-            </button>
+            <div class="ticket__actions">
+              <div class="ticket__meta"><span class="rolled" id="rolled"></span><span class="counter" id="counter">0 / 5,000</span></div>
+              <div class="ticket__go">
+                <button class="btn" type="submit" id="submitBtn" title="Ctrl + Enter also works" disabled>
+                  <svg class="btn__icon" viewBox="0 0 64 64" aria-hidden="true" style="color:var(--cream)"><use href="#reel"/></svg>
+                  <span>Ask the critics</span>
+                </button>
+              </div>
+            </div>
           </div>
         </form>
       </div>
@@ -93,7 +113,7 @@
     <section class="results wrap" id="results" hidden aria-labelledby="verdictWord" tabindex="-1">
       <div class="verdict">
         <div>
-          <span class="mono" style="color:var(--text-faint)" id="verdictEyebrow">The verdict</span>
+          <span class="kicker" id="verdictEyebrow">The verdict</span>
           <h2 class="verdict__word" id="verdictWord">Positive</h2>
           <p class="verdict__sub" id="verdictSub"></p>
           <div class="verdict__meta">
@@ -110,7 +130,7 @@
 
       <div class="annotated" id="annotated" hidden>
         <div class="annotated__label">
-          <span class="mono" style="color:var(--text-faint)">Your review</span>
+          <span class="kicker">Your review</span>
           <h3>The words that swayed the Statistician</h3>
           <p>Highlighted where its strongest positive and negative features appear in your text.</p>
           <div class="legend"><span><i style="background:var(--mint)"></i>pushed positive</span><span><i style="background:var(--coral)"></i>pushed negative</span></div>
@@ -129,9 +149,37 @@
 
     <section class="recent wrap" id="recent" hidden aria-labelledby="recentTitle">
       <div class="section-head">
-        <div><span class="mono" style="color:var(--text-faint)">On this device</span><h2 id="recentTitle">Your recent takes</h2></div>
+        <div><span class="kicker">On this device</span><h2 id="recentTitle">Your recent takes</h2></div>
+        <button class="clear-btn" type="button" id="clearRecent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>Clear history</button>
       </div>
+      <p class="recent__cleared" id="recentCleared" hidden>History cleared from this browser. <button type="button" id="undoClear">Undo</button></p>
       <div class="recent__list" id="recentList"></div>
+    </section>
+    <section class="glance wrap" aria-labelledby="glanceTitle">
+      <div class="section-head reveal">
+        <div><span class="kicker">The panel</span><h2 id="glanceTitle">Three critics, three ways of reading</h2></div>
+        <a class="more-link" href="inside.html">How they work <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="glance__grid">
+        <a class="glance__card reveal" href="inside.html#crewTitle" style="--i:0">
+          <span class="glance__top"><span class="glance__icon glance__icon--gem" aria-hidden="true"><svg viewBox="0 0 48 48"><polygon points="24,3 43,14 43,34 24,45 5,34 5,14" class="g1"/><polygon points="24,3 43,14 24,24" class="g2"/><polygon points="5,14 24,24 5,34" class="g3"/><polygon points="24,24 43,34 24,45" class="g3"/></svg></span><span class="mono glance__num">01</span></span>
+          <h3>The Statistician</h3>
+          <p>Weighs every word and two-word phrase. The fastest, and it shows its working.</p>
+          <span class="glance__acc"><b data-acc="lr">–</b> average accuracy</span>
+        </a>
+        <a class="glance__card reveal" href="inside.html#crewTitle" style="--i:1">
+          <span class="glance__top"><span class="glance__icon glance__icon--ring" aria-hidden="true"><svg viewBox="0 0 48 48"><ellipse cx="24" cy="24" rx="18" ry="14" class="r1"/><circle cx="42" cy="24" r="4" class="r2"/></svg></span><span class="mono glance__num">02</span></span>
+          <h3>The Sequentialist</h3>
+          <p>Reads word by word, forwards and backwards, so word order changes its mind.</p>
+          <span class="glance__acc"><b data-acc="lstm">–</b> average accuracy</span>
+        </a>
+        <a class="glance__card reveal" href="inside.html#crewTitle" style="--i:2">
+          <span class="glance__top"><span class="glance__icon glance__icon--net" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" class="n1"/><path d="M10 18 Q24 4 38 18 M8 28 Q24 42 40 28 M15 12 Q30 24 18 40" class="n2"/></svg></span><span class="mono glance__num">03</span></span>
+          <h3>The Contextualist</h3>
+          <p>Weighs every word against every other. Best at sarcasm and tweets.</p>
+          <span class="glance__acc"><b data-acc="bert">–</b> average accuracy</span>
+        </a>
+      </div>
     </section>
   </main>
 
@@ -139,7 +187,7 @@
     <div class="wrap">
       <div class="footer__grid">
         <div>
-          <a class="wordmark" href="./" aria-label="opine, home"><svg class="wordmark__reel" aria-hidden="true"><use href="#reel"/></svg><span>pine</span></a>
+          <a class="wordmark" href="./" aria-label="opine, home"><svg class="wordmark__reel" aria-hidden="true"><use href="#reel"/></svg><span>pine</span><svg class="wordmark__wave" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M-25 5 q6.25 -4 12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0"/></svg></a>
           <p style="margin-top:16px;max-width:360px">Three sentiment models, one review, an honest scorecard. Trained on English reviews of films, restaurants and products, plus tweets.</p>
         </div>
         <div>
@@ -150,7 +198,7 @@
           <h3>More</h3>
           <ul>
             <li><a href="inside.html">How it works</a></li>
-            <li><a href="https://github.com/gautamhardik/Sentiment-Analysis" target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
+            <li><a href="https://github.com/gautamhardik/opine" target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
             <li><a href="https://ai.stanford.edu/~amaas/data/sentiment/" target="_blank" rel="noopener noreferrer">IMDb dataset (Maas et al., 2011)</a></li>
           </ul>
         </div>

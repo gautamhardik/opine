@@ -6,13 +6,13 @@
 
 **Three sentiment models read the same review side by side (a film, a restaurant, a product, even a tweet): TF-IDF + logistic regression, a Bi-LSTM and a fine-tuned BERT.**
 
-[![CI](https://github.com/gautamhardik/Sentiment-Analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/gautamhardik/Sentiment-Analysis/actions/workflows/ci.yml)
-[![Live demo](https://img.shields.io/badge/demo-Hugging%20Face%20Space-ff9d00)](https://hardik-25-sentiment-analysis.hf.space/)
+[![CI](https://github.com/gautamhardik/opine/actions/workflows/ci.yml/badge.svg)](https://github.com/gautamhardik/opine/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/demo-Hugging%20Face%20Space-ff9d00)](https://hardik-25-opine.hf.space/)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-3776ab)
 ![Node 24](https://img.shields.io/badge/node-24-5fa04e)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Live demo](https://hardik-25-sentiment-analysis.hf.space/) · [Results](#results) · [Run it](#run-it-locally) · [API](#api)
+[Live demo](https://hardik-25-opine.hf.space/) · [Results](#results) · [Run it](#run-it-locally) · [API](#api)
 
 https://github.com/user-attachments/assets/5c47cc05-40f5-4e9a-ad10-e32d959c6cc8
 
@@ -140,8 +140,8 @@ flowchart LR
 The model files are stored with Git LFS, so install [Git LFS](https://git-lfs.com/) before cloning.
 
 ```bash
-git clone https://github.com/gautamhardik/Sentiment-Analysis.git
-cd Sentiment-Analysis
+git clone https://github.com/gautamhardik/opine.git
+cd opine
 git lfs pull
 ```
 

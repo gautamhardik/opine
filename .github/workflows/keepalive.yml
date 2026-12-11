@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      SPACE_URL: https://hardik-25-sentiment-analysis.hf.space
+      SPACE_URL: https://hardik-25-opine.hf.space
     steps:
       - name: Health check (waits for a cold start)
         run: |
