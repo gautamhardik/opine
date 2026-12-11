@@ -1,401 +1,239 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>The Screening Room - Inside the Screening Room</title>
-    <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Space+Mono&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>How it works · opine</title>
+  <meta name="description" content="Meet the three critics behind opine, see how a verdict is reached, and check how often they are right on film, restaurant and product reviews and on tweets.">
+  <meta name="theme-color" content="#14121c">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/opine.css">
+  <script src="js/boot.js"></script>
+  <script type="module" src="js/inside.js"></script>
 </head>
-<body>
-    <div class="marquee-border top-marquee">
-        <div class="lights"></div>
+<body class="page-inside">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <mask id="reel-holes" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+        <rect width="64" height="64" fill="#fff"/>
+        <circle cx="32" cy="15.5" r="8.6" fill="#000"/>
+        <circle cx="17.7" cy="40.25" r="8.6" fill="#000"/>
+        <circle cx="46.3" cy="40.25" r="8.6" fill="#000"/>
+        <circle cx="32" cy="32" r="3.4" fill="#000"/>
+      </mask>
+      <!-- A solid reel, as heavy as the letters next to it, so it reads as the "o". -->
+      <symbol id="reel" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="32" fill="currentColor" mask="url(#reel-holes)"/>
+        <circle cx="46.3" cy="40.25" r="8.6" fill="#ff5a36"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <a class="sr-only skip" href="#main">Skip to the content</a>
+  <header class="site-header" id="siteHeader">
+    <div class="wrap site-header__inner">
+      <a class="wordmark" href="./" aria-label="opine, home">
+        <svg class="wordmark__reel" aria-hidden="true"><use href="#reel"/></svg><span>pine</span><svg class="wordmark__wave" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M-25 5 q6.25 -4 12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0"/></svg>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="./">Try it</a>
+        <a href="inside.html" aria-current="page">How it works</a>
+        <a class="nav__hide-sm" href="https://github.com/gautamhardik/opine" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
     </div>
+  </header>
 
-    <nav class="nav-bar">
-        <div class="nav-container">
-            <div class="nav-left">
-                <a href="index.html" class="nav-logo" aria-label="Home">
-                    <img src="film_reel.png" class="film-reel-icon" alt="The Screening Room Logo">
-                </a>
-            </div>
-            <div class="nav-links">
-                <a href="index.html" class="nav-link">Analyze</a>
-                <span class="nav-divider">|</span>
-                <a href="inside.html" class="nav-link active">Inside the Screening Room</a>
-                <span class="nav-divider">|</span>
-                <a href="https://github.com" class="nav-link" target="_blank">GitHub</a>
-            </div>
+  <main id="main" tabindex="-1">
+    <section class="hero hero--inside" aria-labelledby="insideTitle">
+      <canvas class="hero__stage hero__stage--critics" id="stage" aria-hidden="true"></canvas>
+      <div class="stage-bg" aria-hidden="true">
+        <div class="stage-bg__wall"></div><div class="stage-bg__stars"></div><div class="stage-bg__haze"></div>
+        <div class="stage-bg__floorwrap"><div class="stage-bg__floor"></div></div>
+        <div class="stage-bg__cone"></div><div class="stage-bg__pool"></div><div class="stage-bg__shade"></div>
+        <div class="stage-bg__wing stage-bg__wing--l"></div><div class="stage-bg__wing stage-bg__wing--r"></div>
+        <div class="stage-bg__pelmet"></div><div class="stage-bg__grain"></div>
+      </div>
+      <div class="curtains" aria-hidden="true"><div class="curtains__panel curtains__panel--l"></div><div class="curtains__panel curtains__panel--r"></div></div>
+      <div class="critic-labels" id="criticLabels" aria-hidden="true" hidden>
+        <div class="clabel" data-critic="lr" data-role="counts words"><b>Statistician</b><small>counts words</small></div>
+        <div class="clabel" data-critic="lstm" data-role="reads in order"><b>Sequentialist</b><small>reads in order</small></div>
+        <div class="clabel" data-critic="bert" data-role="reads in context"><b>Contextualist</b><small>reads in context</small></div>
+      </div>
+      <div class="wrap hero__content">
+        <div class="hero__copy">
+          <h1 class="headline" id="insideTitle" data-split>Meet the critics.</h1>
+          <p class="lede">How three sentiment models read a review, how they reach a verdict, and how often they get it right.</p>
+          <figure class="demo" id="demo" hidden>
+            <figcaption class="demo__head"><span class="demo__live"><i></i>Live</span><span id="demoStep">Sample 1 of 3</span></figcaption>
+            <blockquote class="demo__quote" id="demoQuote"></blockquote>
+            <p class="demo__verdict" id="demoVerdict" aria-live="polite"></p>
+            <div class="demo__progress" aria-hidden="true"><span id="demoBar"></span></div>
+          </figure>
+          <a class="scroll-cue" href="#crewTitle"><span>Meet them</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
         </div>
-    </nav>
-
-    <!-- SECTION 1: Hero -->
-    <section class="inside-hero">
-        <div class="hero-projector"></div>
-        <div class="hero-content">
-            <h1>Inside the Screening Room</h1>
-            <p>Discover how three independent AI models analyze the same movie review, explore the technology behind the platform, and learn how The Screening Room brings machine learning and modern software engineering together.</p>
-        </div>
+      </div>
     </section>
 
-    <!-- SECTION 2: Meet the Critics -->
-    <section class="section-container">
-        <h2 class="section-title">Meet the Critics <span class="star-icon">⭐</span></h2>
-        
-        <div class="critics-grid inside-critics">
-            <!-- The Statistician -->
-            <div class="critic-card" id="criticLr">
-                <div class="critic-header">
-                    <h4>The Statistician</h4>
-                    <span class="model-type">Logistic Regression + TF-IDF</span>
-                </div>
-                <div class="critic-body">
-                    <p class="critic-desc">The Statistician evaluates a review by measuring how strongly individual words and phrases indicate positive or negative sentiment. It provides a fast, reliable baseline and is highly interpretable.</p>
-                    <div class="critic-strengths">
-                        <h5>Strengths</h5>
-                        <ul>
-                            <li>Extremely fast inference</li>
-                            <li>Easy to interpret</li>
-                            <li>Strong traditional machine learning baseline</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <!-- The Contextualist -->
-            <div class="critic-card" id="criticBert">
-                <div class="critic-header">
-                    <h4>The Contextualist</h4>
-                    <span class="model-type">BERT</span>
-                </div>
-                <div class="critic-body">
-                    <p class="critic-desc">The Contextualist reads every word in relation to every other word, allowing it to understand context, nuanced language, and complex sentence structures.</p>
-                    <div class="critic-strengths">
-                        <h5>Strengths</h5>
-                        <ul>
-                            <li>Context-aware</li>
-                            <li>Handles nuanced language</li>
-                            <li>Strong performance on complex reviews</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <!-- The Sequentialist -->
-            <div class="critic-card" id="criticLstm">
-                <div class="critic-header">
-                    <h4>The Sequentialist</h4>
-                    <span class="model-type">Bi-LSTM</span>
-                </div>
-                <div class="critic-body">
-                    <p class="critic-desc">The Sequentialist processes each review in order, learning how meaning develops across a sentence. It captures long-term dependencies and contextual flow within the text.</p>
-                    <div class="critic-strengths">
-                        <h5>Strengths</h5>
-                        <ul>
-                            <li>Understands sentence order</li>
-                            <li>Learns contextual sequences</li>
-                            <li>Captures long-range dependencies</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <section class="wrap section" aria-labelledby="crewTitle">
+      <div class="section-head reveal">
+        <div><span class="kicker">The panel</span><h2 id="crewTitle">Three critics, three ways of reading</h2></div>
+      </div>
+      <p class="profiles__hint">All three are reading the same words: <q>not bad at all, really great</q>.</p>
+      <div class="profiles">
+        <article class="profile reveal" style="--i:0" data-key="lr">
+          <div class="profile__stage" aria-hidden="true">
+            <svg class="viz viz--bow" viewBox="0 0 320 150" role="presentation">
+              <g class="bow__chip is-pos" style="--d:0"><rect x="18" y="16" width="80" height="30" rx="9"/><text x="58" y="36">not bad</text></g>
+              <g class="bow__chip is-pos" style="--d:1"><rect x="108" y="12" width="62" height="30" rx="9"/><text x="139" y="32">great</text></g>
+              <g class="bow__chip" style="--d:2"><rect x="182" y="24" width="56" height="30" rx="9"/><text x="210" y="44">all</text></g>
+              <g class="bow__chip is-neg" style="--d:3"><rect x="34" y="56" width="50" height="30" rx="9"/><text x="59" y="76">bad</text></g>
+              <g class="bow__chip is-neg" style="--d:4"><rect x="96" y="54" width="48" height="30" rx="9"/><text x="120" y="74">not</text></g>
+              <g class="bow__chip" style="--d:5"><rect x="156" y="62" width="64" height="30" rx="9"/><text x="188" y="82">at all</text></g>
+              <g class="bow__chip is-pos" style="--d:6"><rect x="228" y="64" width="86" height="30" rx="9"/><text x="271" y="84">really great</text></g>
+              <line class="bow__axis" x1="160" y1="108" x2="160" y2="134"/>
+              <rect class="bow__track" x="30" y="116" width="260" height="10" rx="5"/>
+              <rect class="bow__neg" x="112" y="116" width="48" height="10" rx="5"/>
+              <rect class="bow__pos" x="160" y="116" width="112" height="10" rx="5"/>
+            </svg>
+            <span class="profile__num mono">01</span>
+            <span class="profile__how">a bag of weighted words and pairs</span>
+          </div>
+          <div class="profile__body">
+            <h3>The Statistician</h3>
+            <p class="profile__model">TF-IDF + logistic regression · scikit-learn</p>
+            <p>Turns your review into weighted counts of words and two-word phrases, then adds up the evidence. It is the fastest of the three and the only one that can point to the exact words that swayed it.</p>
+            <ul class="facts">
+              <li><span>Vocabulary</span><b>400,000 words and pairs</b></li>
+              <li><span>Reads</span><b>the whole review</b></li>
+              <li><span>Decides at</span><b data-fact="threshold">–</b></li>
+            </ul>
+            <div class="profile__score"><b data-fact="accuracy">–</b><span data-fact="accuracyLabel">average test accuracy</span></div>
+            <div class="profile__meta mono"><span data-fact="params">–</span><span data-fact="size">–</span><span data-fact="speed">–</span></div>
+          </div>
+        </article>
+        <article class="profile reveal" style="--i:1" data-key="lstm">
+          <div class="profile__stage" aria-hidden="true">
+            <svg class="viz viz--seq" viewBox="0 0 320 150" role="presentation">
+              <rect class="seq__cursor seq__cursor--fwd" x="0" y="48" width="58" height="34" rx="10"/>
+              <rect class="seq__cursor seq__cursor--bwd" x="0" y="48" width="58" height="34" rx="10"/>
+              <text class="seq__word" x="30" y="72">not</text><text class="seq__word" x="80" y="72">bad</text><text class="seq__word" x="125" y="72">at</text><text class="seq__word" x="162" y="72">all,</text><text class="seq__word" x="218" y="72">really</text><text class="seq__word" x="280" y="72">great</text>
+              <text class="seq__label" x="18" y="112">forwards</text>
+              <rect class="seq__track" x="90" y="104" width="212" height="6" rx="3"/>
+              <rect class="seq__fill seq__fill--fwd" x="90" y="104" width="212" height="6" rx="3"/>
+              <text class="seq__label" x="18" y="134">backwards</text>
+              <rect class="seq__track" x="90" y="126" width="212" height="6" rx="3"/>
+              <rect class="seq__fill seq__fill--bwd" x="90" y="126" width="212" height="6" rx="3"/>
+            </svg>
+            <span class="profile__num mono">02</span>
+            <span class="profile__how">one word at a time, both ways</span>
+          </div>
+          <div class="profile__body">
+            <h3>The Sequentialist</h3>
+            <p class="profile__model">Bidirectional LSTM · trained in Keras, served with PyTorch</p>
+            <p>Reads the review word by word, forwards and backwards, carrying a running memory of what came before. Word order matters to it, so “not good” and “good, not” read differently.</p>
+            <ul class="facts">
+              <li><span>Vocabulary</span><b>50,000 words</b></li>
+              <li><span>Reads</span><b>the first 300 words</b></li>
+              <li><span>Decides at</span><b data-fact="threshold">–</b></li>
+            </ul>
+            <div class="profile__score"><b data-fact="accuracy">–</b><span data-fact="accuracyLabel">average test accuracy</span></div>
+            <div class="profile__meta mono"><span data-fact="params">–</span><span data-fact="size">–</span><span data-fact="speed">–</span></div>
+          </div>
+        </article>
+        <article class="profile reveal" style="--i:2" data-key="bert">
+          <div class="profile__stage" aria-hidden="true">
+            <svg class="viz viz--att" viewBox="0 0 320 150" role="presentation">
+              <path class="att__arc is-strong" style="--d:0" d="M32 108 Q55 73 78 108"/><path class="att__arc is-strong" style="--d:1" d="M78 108 Q173 -7 268 108"/><path class="att__arc is-strong" style="--d:2" d="M202 108 Q235 62 268 108"/><path class="att__arc is-mid" style="--d:3" d="M32 108 Q150 -32 268 108"/><path class="att__arc is-weak" style="--d:4" d="M118 108 Q134 80 150 108"/><path class="att__arc is-weak" style="--d:5" d="M150 108 Q114 58 78 108"/><path class="att__arc is-weak" style="--d:6" d="M32 108 Q117 4 202 108"/>
+              <text class="att__word" x="32" y="128">not</text><text class="att__word" x="78" y="128">bad</text><text class="att__word" x="118" y="128">at</text><text class="att__word" x="150" y="128">all</text><text class="att__word" x="202" y="128">really</text><text class="att__word" x="268" y="128">great</text>
+            </svg>
+            <span class="profile__num mono">03</span>
+            <span class="profile__how">every word against every other</span>
+          </div>
+          <div class="profile__body">
+            <h3>The Contextualist</h3>
+            <p class="profile__model">BERT (bert-base-uncased), fine-tuned · PyTorch</p>
+            <p>Started out reading general English, then learned from movie reviews, and later from restaurant reviews, product reviews and tweets. Every word looks at every other word at once, so it weighs context, not just counts.</p>
+            <ul class="facts">
+              <li><span>Pre-trained on</span><b>books and Wikipedia</b></li>
+              <li><span>Reads</span><b>the first 128 word pieces</b></li>
+              <li><span>Decides at</span><b data-fact="threshold">–</b></li>
+            </ul>
+            <div class="profile__score"><b data-fact="accuracy">–</b><span data-fact="accuracyLabel">average test accuracy</span></div>
+            <div class="profile__meta mono"><span data-fact="params">–</span><span data-fact="size">–</span><span data-fact="speed">–</span></div>
+          </div>
+        </article>
+      </div>
     </section>
 
-    <!-- SECTION 3: How It Works -->
-    <section class="section-container">
-        <h2 class="section-title">How It Works</h2>
-        <div class="pipeline-container">
-            <div class="pipeline-step">
-                <div class="step-title">User Review</div>
-                <div class="step-desc">User submits a movie review.</div>
-            </div>
-            <div class="pipeline-arrow">↓</div>
-            <div class="pipeline-step">
-                <div class="step-title">Model-specific Preprocessing</div>
-                <div class="step-desc">Each model receives text prepared according to its own preprocessing pipeline.</div>
-            </div>
-            <div class="pipeline-arrow">↓</div>
-            <div class="pipeline-step">
-                <div class="step-title">Parallel Inference</div>
-                <div class="step-desc">Logistic Regression, Bi-LSTM, and BERT run independently.</div>
-            </div>
-            <div class="pipeline-arrow">↓</div>
-            <div class="pipeline-step">
-                <div class="step-title">Prediction Standardization</div>
-                <div class="step-desc">Outputs from all models are converted into one consistent response format.</div>
-            </div>
-            <div class="pipeline-arrow">↓</div>
-            <div class="pipeline-step">
-                <div class="step-title">Majority Decision</div>
-                <div class="step-desc">The application compares predictions and determines the overall verdict.</div>
-            </div>
-            <div class="pipeline-arrow">↓</div>
-            <div class="pipeline-step">
-                <div class="step-title">Frontend Rendering</div>
-                <div class="step-desc">Predictions, confidence scores, and model insights are displayed simultaneously.</div>
-            </div>
+    <section class="flow-wrap" aria-labelledby="flowTitle">
+      <div class="wrap section">
+        <div class="section-head reveal">
+          <div><span class="kicker">The process</span><h2 id="flowTitle">How a verdict happens</h2></div>
         </div>
+        <ol class="flow">
+          <li class="flow__step reveal" style="--i:0"><span class="flow__n mono">1</span><h3>You paste a review</h3><p>Between 10 and 5,000 characters. It is checked at the gateway, then passed on. Nothing is stored.</p></li>
+          <li class="flow__step reveal" style="--i:1"><span class="flow__n mono">2</span><h3>Each critic cleans it in its own way</h3><p>HTML is stripped for all three. The first two also expand contractions, and the Statistician drops filler words but keeps “not”. BERT gets your text almost as typed.</p></li>
+          <li class="flow__step reveal" style="--i:2"><span class="flow__n mono">3</span><h3>Three verdicts</h3><p>Each gives positive or negative, with a confidence from 50% (on the fence) to 100%.</p></li>
+          <li class="flow__step reveal" style="--i:3"><span class="flow__n mono">4</span><h3>Majority rules</h3><p>Two of three decide. If they disagree, one is unsure (below 60%) or one fails, the review is flagged for a human read.</p></li>
+        </ol>
+      </div>
     </section>
 
-    <!-- SECTION 4: Project Details -->
-    <section class="section-container">
-        <h2 class="section-title">Project Details</h2>
-        
-        <div class="accordion">
-            <!-- Performance -->
-            <div class="accordion-item active">
-                <button class="accordion-header" aria-expanded="true">
-                    <span>Performance</span>
-                    <span class="accordion-icon">▼</span>
-                </button>
-                <div class="accordion-content" style="max-height: 1000px;">
-                    <div class="table-container">
-                        <table class="tech-table">
-                            <thead>
-                                <tr>
-                                    <th>Model</th>
-                                    <th>Accuracy</th>
-                                    <th>Precision</th>
-                                    <th>Recall</th>
-                                    <th>F1</th>
-                                    <th>Inference</th>
-                                </tr>
-                            </thead>
-                            <tbody id="metricsTableBody">
-                                <!-- Populated by JS -->
-                            </tbody>
-                        </table>
-                        <p class="table-caption">Metrics are reported using the final evaluation performed on the held-out IMDb test dataset.</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Dataset -->
-            <div class="accordion-item">
-                <button class="accordion-header" aria-expanded="false">
-                    <span>Dataset</span>
-                    <span class="accordion-icon">▶</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="dataset-grid">
-                        <div class="dataset-stats">
-                            <h3>IMDb Large Movie Review Dataset</h3>
-                            <div class="code-block">
-                                50,000 Reviews<br>
-                                25,000 Positive<br>
-                                25,000 Negative<br>
-                                Balanced Dataset
-                            </div>
-                            <p>The models were trained and evaluated using the IMDb Large Movie Review Dataset, a widely used benchmark for binary sentiment classification introduced by Andrew L. Maas and colleagues.</p>
-                        </div>
-                        <div class="dataset-attribution">
-                            <h3>Dataset Attribution</h3>
-                            <p><strong>Dataset:</strong> IMDb Large Movie Review Dataset</p>
-                            <p><strong>Authors:</strong> Andrew L. Maas et al.</p>
-                            <p><strong>Institution:</strong> Stanford AI Lab</p>
-                            <p><strong>Official Source:</strong> <a href="https://ai.stanford.edu/~amaas/data/sentiment/" target="_blank">https://ai.stanford.edu/~amaas/data/sentiment/</a></p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Technology Stack -->
-            <div class="accordion-item">
-                <button class="accordion-header" aria-expanded="false">
-                    <span>Technology Stack</span>
-                    <span class="accordion-icon">▶</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="tech-grid">
-                        <div class="tech-card">
-                            <h4>Frontend</h4>
-                            <ul>
-                                <li>HTML</li>
-                                <li>CSS</li>
-                                <li>JavaScript</li>
-                            </ul>
-                        </div>
-                        <div class="tech-card">
-                            <h4>Backend</h4>
-                            <ul>
-                                <li>Express.js</li>
-                                <li>FastAPI</li>
-                            </ul>
-                        </div>
-                        <div class="tech-card">
-                            <h4>Machine Learning</h4>
-                            <ul>
-                                <li>Scikit-learn</li>
-                                <li>TensorFlow / Keras</li>
-                                <li>Hugging Face Transformers</li>
-                            </ul>
-                        </div>
-                        <div class="tech-card">
-                            <h4>Deployment</h4>
-                            <ul>
-                                <li>Docker</li>
-                                <li>Render</li>
-                                <li>Neon PostgreSQL</li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Architecture -->
-            <div class="accordion-item">
-                <button class="accordion-header" aria-expanded="false">
-                    <span>Architecture</span>
-                    <span class="accordion-icon">▶</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="pipeline-container architecture-flow">
-                        <div class="pipeline-step">Browser</div>
-                        <div class="pipeline-arrow">↓</div>
-                        <div class="pipeline-step">Express Backend</div>
-                        <div class="pipeline-arrow">↓</div>
-                        <div class="pipeline-step">FastAPI ML Service</div>
-                        <div class="pipeline-arrow">↓</div>
-                        <div class="pipeline-step">Prediction Engine</div>
-                        <div class="pipeline-arrow">↓</div>
-                        <div class="pipeline-step">Three Models</div>
-                        <div class="pipeline-arrow">↓</div>
-                        <div class="pipeline-step">Standardized Response</div>
-                    </div>
-                </div>
-            </div>
+    <section class="wrap section" id="scorecard" aria-labelledby="scoreTitle">
+      <div class="section-head reveal">
+        <div><span class="kicker">The scorecard</span><h2 id="scoreTitle">How often they are right</h2></div>
+      </div>
+      <div class="score__controls reveal">
+        <div class="seg seg--sets" id="testSets" role="group" aria-label="Test set">
+          <button type="button" aria-pressed="true" data-set="films">Films</button>
+          <button type="button" aria-pressed="false" data-set="restaurants">Restaurants</button>
+          <button type="button" aria-pressed="false" data-set="products">Products</button>
+          <button type="button" aria-pressed="false" data-set="tweets">Tweets</button>
         </div>
+        <div class="seg" id="metrics" role="group" aria-label="Metric">
+          <button type="button" aria-pressed="true" data-metric="accuracy">Accuracy</button>
+          <button type="button" aria-pressed="false" data-metric="precision">Precision</button>
+          <button type="button" aria-pressed="false" data-metric="recall">Recall</button>
+          <button type="button" aria-pressed="false" data-metric="f1">F1</button>
+        </div>
+      </div>
+      <p class="score__lede reveal" id="scoreLede">Measured on held-out test sets with the same cleaning and thresholds the app uses.</p>
+      <div class="bars reveal" id="bars"></div>
+      <p class="score__def" id="metricDef" aria-live="polite"></p>
+      <ul class="notes reveal">
+        <li>All three learned from the training splits of the same four datasets; the test texts were held out, and the decision thresholds were chosen on separate validation texts. The training scripts are in the repository.</li>
+        <li>The restaurant, product and tweet sets are 2,000 texts each, so differences of a point or two are noise. The film set is all 25,000 IMDb test reviews. BERT reads only the first 128 word pieces, so long reviews are cut short.</li>
+        <li>Tweets are the hardest case for the Statistician and the Sequentialist: they still call too many negative tweets positive. The Contextualist handles them far better.</li>
+      </ul>
     </section>
 
-    <!-- SECTION 5: Behind the Build -->
-    <section class="section-container">
-        <h2 class="section-title">Behind the Build ⭐</h2>
-        
-        <div class="accordion">
-            <div class="accordion-item">
-                <button class="accordion-header" aria-expanded="false">
-                    <span>Engineering Decisions</span>
-                    <span class="accordion-icon">▶</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="engineering-decision">
-                        <h4>Why FastAPI?</h4>
-                        <p>FastAPI powers the machine learning inference service because it provides high-performance APIs while integrating naturally with Python-based ML libraries.</p>
-                    </div>
-                    <div class="engineering-decision">
-                        <h4>Why Express?</h4>
-                        <p>Express separates application logic from machine learning inference by handling validation, routing, persistence, and API orchestration.</p>
-                    </div>
-                    <div class="engineering-decision">
-                        <h4>Why PostgreSQL?</h4>
-                        <p>PostgreSQL stores prediction history and model metadata using a relational schema to demonstrate production-style persistence.</p>
-                    </div>
-                    <div class="engineering-decision">
-                        <h4>Why Three Models?</h4>
-                        <p>The goal is not only to predict sentiment but also to compare how fundamentally different NLP approaches interpret the same review.</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="accordion-item">
-                <button class="accordion-header" aria-expanded="false">
-                    <span>Challenges</span>
-                    <span class="accordion-icon">▶</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="table-container">
-                        <table class="tech-table challenges-table">
-                            <thead>
-                                <tr>
-                                    <th>Challenge</th>
-                                    <th>Solution</th>
-                                    <th>Result</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>Different preprocessing requirements</td>
-                                    <td>Model-specific preprocessing pipeline</td>
-                                    <td>Consistent and reliable predictions</td>
-                                </tr>
-                                <tr>
-                                    <td>Three incompatible prediction outputs</td>
-                                    <td>Unified response schema</td>
-                                    <td>Common API contract across all models</td>
-                                </tr>
-                                <tr>
-                                    <td>Large BERT model</td>
-                                    <td>Singleton loading during application startup</td>
-                                    <td>Reduced inference overhead after initialization</td>
-                                </tr>
-                                <tr>
-                                    <td>Different confidence formats</td>
-                                    <td>Standardized prediction response</td>
-                                    <td>Consistent frontend rendering</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <section class="wrap section" aria-labelledby="stackTitle">
+      <div class="section-head reveal">
+        <div><span class="kicker">Under the hood</span><h2 id="stackTitle">From your browser to the critics</h2></div>
+      </div>
+      <div class="pipe reveal" role="group" aria-label="Request path">
+        <span class="pipe__node">Your browser</span><span class="pipe__arrow" aria-hidden="true"></span>
+        <span class="pipe__node">nginx<small>static site, security headers</small></span><span class="pipe__arrow" aria-hidden="true"></span>
+        <span class="pipe__node">Express gateway<small>validation, rate limit</small></span><span class="pipe__arrow" aria-hidden="true"></span>
+        <span class="pipe__node">FastAPI<small>three models in memory</small></span>
+      </div>
+      <div class="credits reveal">
+        <div><h3>Built with</h3><p>scikit-learn, Keras, PyTorch, Hugging Face Transformers, NLTK, FastAPI, Express, nginx and three.js. One Docker image on Hugging Face Spaces.</p></div>
+        <div><h3>Data and models</h3><p>IMDb Large Movie Review Dataset (Maas et al., ACL 2011); Yelp and Amazon polarity (Zhang, Zhao and LeCun, NeurIPS 2015); TweetEval sentiment (Barbieri et al., 2020, from SemEval-2017 Task 4). BERT base weights by Google (Apache 2.0). Fonts: Instrument Serif, Inter Tight, Manrope (logo) and JetBrains Mono (SIL Open Font Licence).</p></div>
+      </div>
     </section>
+  </main>
 
-    <!-- SECTION 6: Future Improvements -->
-    <section class="section-container">
-        <h2 class="section-title">Future Improvements</h2>
-        
-        <div class="future-grid">
-            <div class="future-card">
-                <div class="future-header">
-                    <h4>Multilingual Reviews</h4>
-                    <span class="badge planned">Planned</span>
-                </div>
-                <p>Support additional languages beyond English.</p>
-            </div>
-            
-            <div class="future-card">
-                <div class="future-header">
-                    <h4>Batch Analysis</h4>
-                    <span class="badge planned">Planned</span>
-                </div>
-                <p>Analyze multiple reviews simultaneously.</p>
-            </div>
-            
-            <div class="future-card">
-                <div class="future-header">
-                    <h4>Additional Transformer Models</h4>
-                    <span class="badge future">Future</span>
-                </div>
-                <p>Compare more state-of-the-art NLP models.</p>
-            </div>
-            
-            <div class="future-card">
-                <div class="future-header">
-                    <h4>Mobile Experience</h4>
-                    <span class="badge future">Future</span>
-                </div>
-                <p>Responsive mobile-first interface.</p>
-            </div>
-            
-            <div class="future-card">
-                <div class="future-header">
-                    <h4>Advanced Model Interpretation</h4>
-                    <span class="badge research">Research</span>
-                </div>
-                <p>Expand interpretation techniques for deeper insight into model behavior.</p>
-            </div>
-        </div>
-    </section>
-
-    <footer class="site-footer">
-        <div class="footer-content">
-            <h4>The Screening Room</h4>
-            <p>Three Critics.<br>One Review.<br>Three Perspectives.</p>
-        </div>
-    </footer>
-
-    <script src="inside.js"></script>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer__fine" style="margin-top:0;border-top:0;padding-top:0">
+        <a class="wordmark" href="./" aria-label="opine, home" style="font-size:36px"><svg class="wordmark__reel" aria-hidden="true"><use href="#reel"/></svg><span>pine</span><svg class="wordmark__wave" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M-25 5 q6.25 -4 12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0 t12.5 0"/></svg></a>
+        <span>© 2026 Hardik Gautam · MIT licence · <a href="https://github.com/gautamhardik/opine" target="_blank" rel="noopener noreferrer">Source</a></span>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>

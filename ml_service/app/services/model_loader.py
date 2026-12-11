@@ -1,179 +1,118 @@
+"""Loads the three models once at startup and keeps them in memory.
+
+The model files are part of this repository and trusted: joblib/pickle and
+Keras loading can run code, so never point these paths at files you did not
+produce yourself.
+"""
+
+import json
+import logging
 import os
-import joblib
 import pickle
+import threading
+
+import joblib
 import torch
-import warnings
-from transformers import BertTokenizerFast, BertForSequenceClassification
+from transformers import BertForSequenceClassification, BertTokenizerFast
+
 from app.config import settings
 
-import tensorflow as tf
-import keras
+logger = logging.getLogger(__name__)
 
-warnings.filterwarnings("ignore")
 
 class ModelManager:
-    _instance = None
+    def __init__(self) -> None:
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.models_loaded = {"logistic_regression": False, "lstm": False, "bert": False}
+        self.load_errors: dict = {}
+        self._lock = threading.Lock()
 
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super(ModelManager, cls).__new__(cls)
-            cls._instance._initialized = False
-        return cls._instance
-
-    def __init__(self):
-        if self._initialized:
-            return
-            
-        self.device = torch.device("xpu" if torch.xpu.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
-        self.models_loaded = {
-            "logistic_regression": False,
-            "lstm": False,
-            "bert": False
-        }
-        self.load_errors = {}
-        
-        # LR specific
         self.lr_model = None
         self.lr_vectorizer = None
-        
-        # LSTM specific
-        self.lstm_model = None
-        self.lstm_fast_predict = None
+
+        self.lstm_model = None  # Keras model: weights, parameter count
+        self.lstm_fast = None  # PyTorch copy used for predictions (see lstm_torch.py)
         self.lstm_tokenizer = None
-        self.lstm_config = None
-        
-        # BERT specific
+        self.lstm_config: dict = {}
+
         self.bert_model = None
         self.bert_tokenizer = None
         self.bert_threshold = 0.5
+        self.lr_threshold = 0.5
 
-        self._initialized = True
+    def load_all_models(self) -> None:
+        with self._lock:
+            self.load_lr()
+            self.load_lstm()
+            self.load_bert()
+            self.warmup_models()
 
-    def load_all_models(self):
-        self.load_lr()
-        self.load_lstm()
-        self.load_bert()
-        self.warmup_models()
-        
-    def warmup_models(self):
-        print("Warming up models...")
+    def load_lr(self) -> None:
         try:
-            if self.models_loaded["logistic_regression"]:
-                self.lr_model.predict(self.lr_vectorizer.transform(["warmup"]))
-        except Exception as e: print(f"LR warmup failed: {e}")
-        try:
-            if self.models_loaded["lstm"]:
-                seq = self.lstm_tokenizer.texts_to_sequences(["warmup text"])
-                try:
-                    from tensorflow.keras.preprocessing.sequence import pad_sequences
-                except ImportError:
-                    from keras.src.legacy.preprocessing.sequence import pad_sequences
-                seq = pad_sequences(seq, maxlen=self.lstm_config.get("max_len", 300))
-                self.lstm_fast_predict(tf.convert_to_tensor(seq))
-        except Exception as e: print(f"LSTM warmup failed: {e}")
-        try:
-            if self.models_loaded["bert"]:
-                inputs = self.bert_tokenizer("warmup text", return_tensors="pt", truncation=True, padding=True, max_length=128)
-                inputs = {k: v.to(self.device) for k, v in inputs.items()}
-                with torch.no_grad():
-                    self.bert_model(**inputs)
-        except Exception as e: print(f"BERT warmup failed: {e}")
-        print("Warmup complete.")
+            self.lr_vectorizer = joblib.load(os.path.join(settings.MODELS_ML_DIR, "tfidf_vectorizer.pkl"))
+            self.lr_model = joblib.load(os.path.join(settings.MODELS_ML_DIR, "sentiment_model.pkl"))
+            if not hasattr(self.lr_model, "multi_class"):
+                self.lr_model.multi_class = "ovr"
+            info_path = os.path.join(settings.MODELS_ML_DIR, "training.json")
+            if os.path.exists(info_path):
+                with open(info_path, encoding="utf-8") as f:
+                    self.lr_threshold = float(json.load(f).get("threshold", 0.5))
+            from app.services.explainer import _feature_names
 
-    def load_lr(self):
-        try:
-            vec_path = os.path.join(settings.MODELS_ML_DIR, "tfidf_vectorizer.pkl")
-            model_path = os.path.join(settings.MODELS_ML_DIR, "sentiment_model.pkl")
-            if os.path.exists(vec_path) and os.path.exists(model_path):
-                import sklearn
-                if tuple(int(x) for x in sklearn.__version__.split(".")[:2]) >= (1, 4):
-                    self.lr_vectorizer = joblib.load(vec_path)
-                    self.lr_model = joblib.load(model_path)
-                    if not hasattr(self.lr_model, "multi_class"):
-                        self.lr_model.multi_class = "ovr"
-                else:
-                    self.lr_vectorizer = joblib.load(vec_path)
-                    self.lr_model = joblib.load(model_path)
-                self.models_loaded["logistic_regression"] = True
-        except Exception as e:
+            _feature_names(self.lr_vectorizer)  # build the vocabulary lookup at startup
+            self.models_loaded["logistic_regression"] = True
+        except Exception as e:  # keep the service up with the other models
             self.load_errors["lr"] = str(e)
-            print(f"Failed to load Logistic Regression: {e}")
+            logger.exception("Failed to load logistic regression")
 
-    def load_lstm(self):
+    def load_lstm(self) -> None:
         try:
-            model_path = os.path.join(settings.MODELS_LSTM_DIR, "best_lstm_model.keras")
-            tok_path = os.path.join(settings.DATA_DIR, "tokenizer.pkl")
-            cfg_path = os.path.join(settings.DATA_DIR, "config.pkl")
-            
-            if os.path.exists(model_path) and os.path.exists(tok_path) and os.path.exists(cfg_path):
-                last_lstm_error = ""
-                
-                for loader_fn, name in [
-                    (lambda p: keras.saving.load_model(p), "keras_saving"),
-                    (lambda p: keras.models.load_model(p), "keras"),
-                    (lambda p: tf.keras.models.load_model(p, compile=False), "tf.keras"),
-                ]:
-                    try:
-                        self.lstm_model = loader_fn(model_path)
-                        self.models_loaded["lstm"] = True
-                        break
-                    except Exception as e:
-                        last_lstm_error = f"{name}: {str(e)}"
-                        continue
-                
-                if not self.models_loaded["lstm"]:
-                    try:
-                        import keras.saving
-                        rebuilt = keras.models.Sequential([
-                            keras.layers.InputLayer(batch_shape=[None, 300]),
-                            keras.layers.Embedding(50000, 128, mask_zero=True),
-                            keras.layers.SpatialDropout1D(0.2),
-                            keras.layers.Bidirectional(keras.layers.LSTM(64)),
-                            keras.layers.Dropout(0.5),
-                            keras.layers.Dense(1, activation="sigmoid"),
-                        ])
-                        rebuilt.load_weights(model_path)
-                        self.lstm_model = rebuilt
-                        self.models_loaded["lstm"] = True
-                        last_lstm_error = ""
-                    except Exception as e:
-                        last_lstm_error = f"rebuild: {str(e)}"
-                
-                if not self.models_loaded["lstm"]:
-                    raise RuntimeError(f"Could not load LSTM model: {last_lstm_error}")
-                
-                if hasattr(self.lstm_model, "signatures") and "serving_default" in self.lstm_model.signatures:
-                    self.lstm_fast_predict = self.lstm_model.signatures["serving_default"]
-                else:
-                    @tf.function(reduce_retracing=True)
-                    def fast_predict(x):
-                        return self.lstm_model(x, training=False)
-                    self.lstm_fast_predict = fast_predict
-                
-                with open(tok_path, "rb") as f:
-                    self.lstm_tokenizer = pickle.load(f)
-                with open(cfg_path, "rb") as f:
-                    self.lstm_config = pickle.load(f)
+            import keras
+
+            self.lstm_model = keras.saving.load_model(
+                os.path.join(settings.MODELS_LSTM_DIR, "best_lstm_model.keras"), compile=False
+            )
+            with open(os.path.join(settings.DATA_DIR, "tokenizer.pkl"), "rb") as f:
+                self.lstm_tokenizer = pickle.load(f)
+            with open(os.path.join(settings.DATA_DIR, "config.pkl"), "rb") as f:
+                cfg = pickle.load(f)
+            self.lstm_config = {
+                "max_len": int(cfg.get("max_len", 300)),
+                "best_threshold": float(cfg.get("best_threshold", 0.5)),
+            }
+            from app.services.lstm_torch import TorchBiLSTM
+
+            self.lstm_fast = TorchBiLSTM(self.lstm_model)
+            self.models_loaded["lstm"] = True
         except Exception as e:
             self.load_errors["lstm"] = str(e)
-            print(f"Failed to load LSTM: {e}")
+            logger.exception("Failed to load Bi-LSTM")
 
-    def load_bert(self):
+    def load_bert(self) -> None:
         try:
-            if os.path.exists(settings.MODELS_BERT_DIR):
-                self.bert_tokenizer = BertTokenizerFast.from_pretrained(settings.MODELS_BERT_DIR, local_files_only=True)
-                self.bert_model = BertForSequenceClassification.from_pretrained(settings.MODELS_BERT_DIR, local_files_only=True)
-                self.bert_model.to(self.device)
-                self.bert_model.eval()
-                
-                thresh_path = os.path.join(settings.MODELS_BERT_DIR, "threshold.pkl")
-                if os.path.exists(thresh_path):
-                    with open(thresh_path, "rb") as f:
-                        self.bert_threshold = pickle.load(f).get("threshold", 0.5)
-                        
-                self.models_loaded["bert"] = True
+            self.bert_tokenizer = BertTokenizerFast.from_pretrained(settings.MODELS_BERT_DIR, local_files_only=True)
+            self.bert_model = BertForSequenceClassification.from_pretrained(
+                settings.MODELS_BERT_DIR, local_files_only=True
+            )
+            self.bert_model.to(self.device).eval()
+            thresh_path = os.path.join(settings.MODELS_BERT_DIR, "threshold.pkl")
+            if os.path.exists(thresh_path):
+                with open(thresh_path, "rb") as f:
+                    self.bert_threshold = float(pickle.load(f).get("threshold", 0.5))
+            self.models_loaded["bert"] = True
         except Exception as e:
             self.load_errors["bert"] = str(e)
-            print(f"Failed to load BERT: {e}")
+            logger.exception("Failed to load BERT")
+
+    def warmup_models(self) -> None:
+        from app.services.predictor import predict_bert, predict_lr, predict_lstm
+
+        for key, fn in (("logistic_regression", predict_lr), ("lstm", predict_lstm), ("bert", predict_bert)):
+            if self.models_loaded[key]:
+                try:
+                    fn("A short warm-up review to load everything into memory.", record=False)
+                except Exception:
+                    logger.exception("Warm-up failed for %s", key)
+
 
 model_manager = ModelManager()

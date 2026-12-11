@@ -1,521 +1,249 @@
 <div align="center">
 
-# 🎬 The Screening Room
+<img src="frontend/favicon.svg" width="72" height="72" alt="">
 
-### Three Critics. One Review. Three Perspectives.
+# opine
 
-**Compare how Logistic Regression, Bi-LSTM, and Fine-Tuned BERT interpret the same movie review — side by side, in real time.**
+**Three sentiment models read the same review side by side (a film, a restaurant, a product, even a tweet): TF-IDF + logistic regression, a Bi-LSTM and a fine-tuned BERT.**
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.16-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.3-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
-[![HF Spaces](https://img.shields.io/badge/🤗%20Hugging%20Face-Spaces-orange?style=for-the-badge)](https://hardik-25-sentiment-analysis.hf.space/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
+[![CI](https://github.com/gautamhardik/opine/actions/workflows/ci.yml/badge.svg)](https://github.com/gautamhardik/opine/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/demo-Hugging%20Face%20Space-ff9d00)](https://hardik-25-opine.hf.space/)
+![Python 3.13](https://img.shields.io/badge/python-3.13-3776ab)
+![Node 24](https://img.shields.io/badge/node-24-5fa04e)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**[🚀 Live Demo](https://hardik-25-sentiment-analysis.hf.space/)** · **[📊 Results](#-experimental-results)** · **[🏗️ Architecture](#%EF%B8%8F-system-architecture)** · **[🧠 Pipeline](#-machine-learning-pipeline)**
-
-<br>
-
-
-
-
-
-
+[Live demo](https://hardik-25-opine.hf.space/) · [Results](#results) · [Run it](#run-it-locally) · [API](#api)
 
 https://github.com/user-attachments/assets/4bc9012f-c8a9-4175-9311-0b382101b039
 
-
-
-
 </div>
 
-<br>
+## What it does
 
----
+Paste a review of anything (or pick a sample, or roll the dice for a random one) and the app runs it through three models that work in very different ways:
 
-## 💡 Why The Screening Room?
-
-Sentiment analysis is a solved problem — until you look closely. Most implementations train one model, report an accuracy number, and call it done. But different architectures **read language fundamentally differently**: a bag-of-words model sees keywords, a recurrent model sees sequence order, and a transformer sees full bidirectional context. When they disagree, that's where the interesting story lives.
-
-Movie reviews make this especially visible. They're packed with mixed sentiment, sarcasm, negation, and contextual reversals — exactly the cases where a single model's confident prediction might be wrong, and a second opinion changes the answer.
-
-**The Screening Room** doesn't just predict sentiment. It runs three independent models in parallel, shows you exactly how each one interpreted the review, surfaces the cases where they disagree, and explains *why* each model made its call.
-
----
-
-## ✨ Key Features
-
-| | |
+| Model | How it reads the review |
 |---|---|
-| 🎭 **Three Competing Architectures** | Logistic Regression (TF-IDF), Bi-LSTM (sequential), and Fine-Tuned BERT (transformer) — running in isolated sequential inference |
-| ⚡ **Real-Time Inference** | All three models respond in ~96ms total (~2ms LR + ~22ms Bi-LSTM + ~72ms BERT) — results appear instantly |
-| 🗳️ **Majority Vote Verdict** | Consensus prediction with agreement ratio (e.g. "3/3" or "2/3") and automated human triage flagging |
-| 📊 **Confidence Visualization** | Animated progress bars showing each model's certainty score |
-| 🧠 **Per-Model Reasoning** | Natural-language explanations of *how* each architecture processed the review |
-| 🔍 **LR Explainability Panel** | Top positive and negative word extraction from TF-IDF coefficients — faithful, not fabricated |
-| ⏱️ **Latency Reporting** | Per-model inference time shown alongside every prediction |
-| 🎟️ **Featured Screenings** | Pre-built sample reviews tagged by category (positive, negative, mixed, sarcasm, negation, complex context) and difficulty |
-| 🎬 **Cinema-Themed Design** | Gold accents, ticket-styled inputs, marquee borders — designed to feel like a film screening room |
-| 🐳 **Single-Container Deployment** | Nginx + Express + FastAPI managed by Supervisor in one Docker container on Hugging Face Spaces |
-| 🗄️ **SQLite Persistence** | Prediction history and model metrics stored via Prisma ORM |
-| 🛡️ **Per-Model Fault Isolation** | One model failing doesn't crash the request — the other two still return results |
+| **Logistic regression** ("The Statistician") | Counts weighted words and two-word phrases (TF-IDF) and shows which ones pushed the verdict each way |
+| **Bi-LSTM** ("The Sequentialist") | Reads the words in order, forwards and backwards |
+| **BERT** ("The Contextualist") | Reads every word in the context of every other word (first 128 word pieces) |
 
----
+You get each model's verdict, its confidence and its response time, plus a majority verdict. When the models disagree, one of them is unsure (confidence below 0.6) or one fails, the review is flagged for a human look. Confidence runs from 0.5 (right at a model's decision threshold) to 1.0 (as far from it as possible), the same scale for all three models. Text with no words the models know (emoji, numbers, Chinese or Japanese script) is rejected instead of guessed at. Other languages written in the Latin alphabet are not detected: they get an English-trained guess, which is unreliable. Disagreements are the interesting part: sarcasm, mixed reviews and negation trip up the simpler models first.
 
-## 🏗️ System Architecture
-
-### End-to-End Request Flow
-
-```
-┌─────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│    User     │────▶│  Nginx (:7860)    │────▶│  Express (:4000) │
-│  (Browser)  │     │  Static + Proxy   │     │  Validation +    │
-└─────────────┘     └──────────────────┘     │  Rate Limiting   │
-                                              └────────┬────────┘
-                                                        │
-                                                        ▼
-                                          ┌──────────────────────────┐
-                                          │   FastAPI ML Service     │
-                                          │       (:8000)            │
-                                          │  Model-Specific Preproc  │
-                                          └────────────┬─────────────┘
-                                                        │
-                                    ┌───────────────────┼───────────────────┐
-                                    ▼                   ▼                   ▼
-                              ┌──────────┐       ┌──────────┐       ┌──────────┐
-                              │Log. Reg. │       │ Bi-LSTM  │       │   BERT   │
-                              │ (TF-IDF) │       │          │       │(110M)    │
-                              └────┬─────┘       └────┬─────┘       └────┬─────┘
-                                   └───────────────────┼───────────────────┘
-                                                       ▼
-                                             Standardized Response
-                                            {label, confidence,
-                                             latency, reasoning}
-                                                       │
-                                                       ▼
-                                              Majority Vote + Verdict
-                                                       │
-                                                       ▼
-                                            Frontend renders results
-```
-
-### Model Pipeline Architecture
-
-```
-   Raw Review        Model-Specific         Fault-Isolated         Standardized
-   (Text Input)      Preprocessing          Inference Engines       Response
-        │                  │                      │                     │
-        ▼                  ▼                      ▼                     ▼
-   ┌─────────┐     ┌─────────────┐     ┌─────────────────┐     ┌───────────┐
-   │  User   │────▶│  Preprocess │────▶│  LR · LSTM · BERT│────▶│  Verdict  │
-   │  Input  │     │  (per model)│     │  (sequential)    │     │  + Triage  │
-   └─────────┘     └─────────────┘     └─────────────────┘     └───────────┘
-```
-
-| Stage | Role |
+| A split verdict | How it works |
 |---|---|
-| **Nginx** | Serves static frontend, proxies `/api/*` to Express on port 4000 |
-| **Express** | Validates input, applies rate limiting, manages sessions, persists to SQLite via Prisma |
-| **FastAPI** | Receives preprocessed request, runs model-specific preprocessing, executes inference, returns standardized JSON |
-| **LR (TF-IDF)** | Lowercase → expand contractions → strip HTML/URLs → remove special chars → stopword removal (negations preserved) → lemmatize → TF-IDF vectorize |
-| **Bi-LSTM** | Lowercase → expand contractions → strip HTML/URLs → tokenize → pad to max_len=300 |
-| **BERT** | Strip HTML → normalize whitespace → WordPiece tokenize (max_length=128) |
-| **Majority Vote** | Compares labels from all available models, picks the majority, reports agreement ratio |
-
----
-
-## 🧰 Tech Stack
-
-<table>
-<tr>
-<td valign="top" width="25%">
-
-**Frontend**
-- HTML
-- CSS (Cinema Theme)
-- JavaScript
-- Nginx
-
-</td>
-<td valign="top" width="25%">
-
-**Backend**
-- Express.js
-- Prisma ORM
-- SQLite
-- Zod · Helmet · CORS
-
-</td>
-<td valign="top" width="25%">
-
-**Machine Learning**
-- scikit-learn
-- TensorFlow / Keras
-- PyTorch
-- 🤗 Transformers
-- NLTK
-
-</td>
-<td valign="top" width="25%">
-
-**Deployment**
-- FastAPI
-- Uvicorn
-- Docker
-- Supervisor
-- 🤗 Hugging Face Spaces
-
-</td>
-</tr>
-</table>
-
-```
-# Python
-numpy · pandas · scikit-learn · scipy · nltk
-tensorflow · keras · torch · transformers
-fastapi · uvicorn · pydantic · joblib
-
-# Node.js
-express · prisma · axios · cors · helmet
-morgan · zod · express-rate-limit
-```
-
----
-
-## 📊 Dataset
-
-Trained and evaluated on the **IMDb Large Movie Review Dataset** (Maas et al., Stanford AI Lab) — the standard benchmark for binary sentiment classification.
-
-| Split | Samples |
-|---|---:|
-| Training | 25,000 |
-| Testing | 25,000 |
-| **Total** | **50,000** |
-
-```
-pos/  → 25,000 positive reviews
-neg/  → 25,000 negative reviews
-```
-
-Balanced classes mean **accuracy, precision, recall, and F1 are all meaningful** — not artifacts of class imbalance.
-
-**Source:** [IMDb Large Movie Review Dataset](https://ai.stanford.edu/~amaas/data/sentiment/) — Andrew L. Maas et al., Stanford AI Lab
-
----
-
-## 🧠 Machine Learning Pipeline
-
-### Preprocessing
-
-| Model | Steps |
-|---|---|
-| **LR (TF-IDF)** | Lowercase → expand contractions → strip HTML/URLs → remove special chars → stopword removal (negations preserved) → lemmatize |
-| **Bi-LSTM** | Lowercase → expand contractions → strip HTML/URLs → keep alphanumeric + basic punctuation |
-| **BERT** | Strip HTML → normalize whitespace (tokenizer handles the rest) |
-
-> ⚠️ **Negation-preserving stopword removal is critical.** Removing "not", "never", "can't" destroys the most important sentiment inversion signals. The preprocessing pipeline explicitly preserves negation words.
-
-### Training
-
-| Model | Features | Epochs | Optimizer | Key Detail |
-|---|---|---|---|---|
-| Logistic Regression | TF-IDF (50k features) | N/A | LBFGS | Linear classifier, no training epochs |
-| Bi-LSTM | Tokenized sequences (max_len=300) | 10 | Adam | 64-unit bidirectional LSTM + dropout |
-| BERT | WordPiece tokens (max_length=128) | 3 | AdamW | Fine-tuned with frozen/unfreeze schedule |
-
-### Inference Optimization
-
-| Technique | Impact |
-|---|---|
-| **Singleton model loading** | Models loaded once at startup — zero per-request load overhead |
-| **`@tf.function` compilation** | Bi-LSTM latency dropped from ~1500ms to ~22ms (50–70x improvement) |
-| **Model warmup** | Dummy inference at startup forces TensorFlow graph compilation and PyTorch initialization |
-| **Per-model try/catch** | One model failing doesn't prevent the other two from returning results |
-
----
-
-## 📈 Experimental Results
-
-*Independently validated on held-out IMDb test data.*
-
-<div align="center">
-
-| Model | Accuracy | Precision | Recall | F1 | Parameters | Model Size | Inference |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **Logistic Regression** | 90.15% | 90.10% | 90.20% | 90.10% | ~50K | **12.37 MB** | **~2 ms** |
-| **Bi-LSTM** | 84.67% | 85.00% | 84.50% | 84.70% | **~6.5M+** | **78.0 MB** | ~22 ms |
-| **Fine-Tuned BERT** | 91.68% | 93.32% | 89.79% | 91.52% | **~109.5M** | **438.0 MB** | ~72 ms |
-
-> ℹ️ **Reconciliation Notes:** Model sizes match exact Git LFS / on-disk artifacts (sentiment_model.pkl 2.80 MB + 	fidf_vectorizer.pkl 9.57 MB = 12.37 MB total; est_lstm_model.keras 78.0 MB with 50,000x128 embedding matrix yielding ~6.5M+ parameters; model.safetensors 438.0 MB / 437,958,624 bytes). Inference executes sequentially with fault isolation in a single request (~96 ms total latency).
-
-</div>
-
-**Accuracy vs. Latency Trade-off**
-
-```
-Accuracy (%)
- 92 |                                    * BERT (91.68%, 72ms)
- 90 |  * LR (90.15%, 2ms)
- 88 |
- 86 |
- 84 |          * Bi-LSTM (84.67%, 22ms)
-    +----------+----------+----------+------
-               0         25         50        75
-                        Latency (ms)
-```
-
----
-
-## ✅ Why These Results Are Trustworthy
-
-High numbers invite skepticism — rightfully so. Here's why this isn't overfitting:
-
-- **No data leakage** — predefined train/test splits were strictly respected; test data was never seen during training or model selection.
-- **Balanced dataset** — equal class representation means accuracy, precision, recall, and F1 all reflect true performance.
-- **Standard benchmark** — IMDb is the most widely cited dataset for binary sentiment classification, enabling direct comparison with published results.
-- **Transfer learning, not memorization** — BERT's performance is driven by pretrained contextual representations, not example-level memorization.
-- **Consistent cross-model agreement** — LR and BERT both reaching ~90%+ through fundamentally different approaches validates the dataset and evaluation methodology.
-
----
-
-## 🔍 Key Insights
-
-**Why Logistic Regression performs so well:** movie reviews are rich in explicit sentiment-laden keywords ("amazing," "terrible," "masterpiece"), which TF-IDF captures directly. Since much of the sentiment signal in this dataset is lexical rather than contextual, a bag-of-words model is surprisingly competitive.
-
-**Why BERT wins where it wins:** BERT's advantage concentrates on reviews with negation ("I can't say I disliked it"), sarcasm, and mixed sentiment — cases where isolated keyword weight is actively misleading and contextual understanding changes the answer.
-
-**Why Bi-LSTM underperforms both:** on this dataset, the sequential complexity of LSTM doesn't justify its computational cost. LR's bag-of-words is fast and effective; BERT's transformer attention captures context better. LSTM falls in an uncomfortable middle ground.
-
----
-
-## 🖥️ Web Application
-
-### Landing Page
-
-Cinema-themed ticket-style input with "Featured Screenings" sample reviews tagged by category (positive, negative, mixed, sarcasm, negation, complex context) and difficulty level.
-
-### Featured Screenings
-
-Eight pre-built sample reviews spanning all sentiment categories — click "Use This Review" to load any sample into the textarea instantly.
-
-<img src="assets/landing-page.png" alt="Featured Screenings sample review cards" width="100%">
-
-### Prediction Results
-
-Overall verdict banner with majority vote and agreement ratio; three critic cards with per-model prediction, confidence bar, and latency; LR explainability panel with top positive/negative words; natural-language reasoning per model.
-
-<img src="assets/prediction-results.png" alt="Prediction results with three-model comparison" width="100%">
-
-### A Real Prediction Example
-
-> *"The movie wasn't bad, but it wasn't good either. I can't say I disliked it, but I also can't say I liked it."*
-
-All three models correctly classified this as negative (3/3 agreement), but with very different confidence — Logistic Regression (83.8%), Bi-LSTM (71.1%), and BERT (98.1%). The LR explainability panel surfaces the key words driving its decision: "cannot say", "liked" as positive cues versus "either", "movie", "bad" as negative cues.
-
-<img src="assets/model-disagreement-example.png" alt="Three-model comparison with confidence scores and explainability" width="100%">
-
----
-
-## 📁 Repository Structure
-
-```
-sentiment-analysis/
-│
-├── frontend/                    # Static frontend (HTML/CSS/JS)
-│   ├── index.html               # Main analysis page
-│   ├── inside.html              # Model details & project info
-│   ├── style.css                # Cinema-themed styling
-│   ├── app.js                   # Analysis UI + Featured Screenings
-│   ├── inside.js                # Inside page logic
-│   └── film_reel.png            # Logo asset
-│
-├── backend/                     # Express.js API Gateway
-│   ├── src/
-│   │   ├── server.js            # Entry point
-│   │   ├── config/index.js      # Environment config
-│   │   ├── routes/v1.routes.js  # Route definitions
-│   │   ├── controllers/
-│   │   │   └── predict.controller.js
-│   │   ├── services/
-│   │   │   ├── mlService.js     # FastAPI client (axios)
-│   │   │   └── dbService.js     # Prisma DB operations
-│   │   └── middleware/
-│   │       ├── validation.js    # Zod validation
-│   │       ├── rateLimiter.js   # Rate limiting
-│   │       └── errorHandler.js  # Error handling
-│   └── prisma/
-│       ├── schema.prisma        # Database schema
-│       └── seed.js              # Model metrics seed
-│
-├── ml_service/                  # FastAPI ML Inference
-│   ├── main.py                  # FastAPI entry point
-│   └── app/
-│       ├── config.py            # Model paths & settings
-│       ├── api/routes.py        # /predict, /health, /models
-│       ├── schemas/
-│       │   └── prediction.py    # Pydantic request/response
-│       ├── services/
-│       │   ├── model_loader.py  # Singleton model manager
-│       │   ├── predictor.py     # Per-model prediction
-│       │   └── explainer.py     # Reasoning engine
-│       └── utils/
-│           └── preprocessing.py # Text preprocessing
-│
-├── models_ml/                   # Logistic Regression artifacts
-│   ├── sentiment_model.pkl
-│   └── tfidf_vectorizer.pkl
-│
-├── models_lstm/                 # Bi-LSTM artifacts
-│   └── best_lstm_model.keras
-│
-├── models_bert/                 # BERT artifacts
-│   └── tuned/
-│       ├── model.safetensors
-│       ├── config.json
-│       ├── tokenizer.json
-│       └── threshold.pkl
-│
-├── data/                        # Shared preprocessing artifacts
-│   ├── tokenizer.pkl
-│   └── config.pkl
-│
-├── assets/                      # README screenshots
-├── Dockerfile                   # Single-container build
-├── supervisord.conf             # Process manager
-├── nginx.conf                   # Reverse proxy
-├── hf_start.sh                  # HF Spaces entrypoint
-├── docker-compose.yml           # Local development
-├── requirements.txt
-└── README.md
-```
-
----
-
-## 🚀 Getting Started
-
-> **Two separate environments — don't mix them up:**
-> - **Local development** (`docker-compose.yml`): Frontend, Express, FastAPI, and **PostgreSQL** as separate containers.
-> - **Production (Hugging Face Spaces)**: single Docker container with **SQLite** for persistence.
-
-### Local Development (Docker Compose)
+| <img src="assets/verdict.jpg" alt="A sarcastic review: two critics say positive, the Contextualist disagrees, flagged as a split decision"> | <img src="assets/critics.jpg" alt="The How it works page: the three critics as 3D shapes under a spotlight, with a live sample"> |
+
+- **The verdict page** shows each critic's label, confidence and time, a small picture of how it read the review (weighted words and phrases, word by word in both directions, every word against every other), and the words that swayed the Statistician, highlighted in your review.
+- **Recent takes** are kept in your browser only (local storage) and can be cleared with one click. Nothing is stored on the server.
+- **How it works** introduces the three critics, walks through how a verdict happens, and shows a scorecard you can switch by dataset (films, businesses, products, tweets) and metric (accuracy, precision, recall, F1).
+
+## Results
+
+Accuracy on held-out test sets, with the same preprocessing and decision thresholds the app uses. IMDb is its full test split; the other three are 2,000 texts sampled (seeded) from each test split. None of these texts were used in this round of training or for choosing settings (two caveats under [Training](#training)). The numbers come from [`results/`](results/), produced by [`scripts/evaluate_imdb.py`](scripts/evaluate_imdb.py).
+
+| Model | Films (IMDb) n=25,000 | Businesses (Yelp) n=2,000 | Products (Amazon) n=2,000 | Tweets n=2,000 | Mean |
+|---|---:|---:|---:|---:|---:|
+| Logistic regression (TF-IDF) | 88.8% | 93.8% | 88.6% | 80.8% | 88.0% |
+| Bi-LSTM | 86.2% | 92.0% | 88.2% | 77.7% | 86.0% |
+| BERT (fine-tuned) | 89.5% | 94.2% | 94.7% | 92.1% | 92.6% |
+| Majority vote of the three | 90.4% | 95.0% | 91.5% | 85.2% | 90.5% |
+| Always guessing the more common answer | 50.0% | 53.3% | 50.0% | 64.2% | |
+| All three agree | 80.1% | 87.9% | 85.6% | 72.5% | |
+
+**Before and after multi-domain training.** The first versions of the models were trained on film reviews only (their results are kept in [`results/imdb_only_models/`](results/imdb_only_models/)). Same test sets, old → new:
+
+| Model | Films (IMDb) | Businesses (Yelp) | Products (Amazon) | Tweets | Mean |
+|---|---:|---:|---:|---:|---:|
+| Logistic regression (TF-IDF) | 89.2% → 88.8% | 86.0% → 93.8% | 82.7% → 88.6% | 63.9% → 80.8% | 80.4% → 88.0% |
+| Bi-LSTM | 82.8% → 86.2% | 77.2% → 92.0% | 76.5% → 88.2% | 49.7% → 77.7% | 71.6% → 86.0% |
+| BERT (fine-tuned) | 87.2% → 89.5% | 87.4% → 94.2% | 90.3% → 94.7% | 78.2% → 92.1% | 85.8% → 92.6% |
+| Majority vote | 89.2% → 90.4% | 86.9% → 95.0% | 85.6% → 91.5% | 65.5% → 85.2% | 81.8% → 90.5% |
+
+**Film reviews in detail** (IMDb test split, 25,000 reviews, half positive):
+
+| Model | Accuracy | Precision | Recall | F1 | Threshold |
+|---|---:|---:|---:|---:|---:|
+| Logistic regression (TF-IDF) | 88.82% | 89.15% | 88.39% | 88.77% | 0.49 |
+| Bi-LSTM | 86.20% | 88.39% | 83.34% | 85.79% | 0.36 |
+| BERT (fine-tuned) | 89.54% | 87.91% | 91.70% | 89.77% | 0.46 |
+| Majority vote of the three | 90.44% | 90.90% | 89.89% | 90.39% | – |
+
+Notes:
+
+- With 2,000 texts per set, differences of 1–2 points are within noise. The IMDb figures (25,000 reviews) are tighter.
+- The tweet test set is unbalanced (64% negative after removing neutral tweets), so compare against the 64.2% you would get by always answering "negative". Tweets are still the hardest case for the two simpler models: they call too many negative tweets positive. Thresholds are chosen by balanced accuracy (below), so the validation split's own mix (72% positive, against 63% negative in the test split) does not pull them; switching to that rule moved the Bi-LSTM from 75.7% to 77.7% on tweets and changed the other two models by less than half a point.
+- BERT reads only the first 128 word pieces. IMDb test reviews average about 230 words, so long reviews are cut short.
+- 295 of the 25,000 IMDb test reviews (1.2%) are longer than the app's 5,000-character limit. They are included above; the app would ask for a shorter text.
+- Earlier versions of this README quoted higher figures that no result file supported. The tables above replace them.
+
+Reproduce (BERT is much faster on a GPU):
 
 ```bash
-docker-compose up --build
+pip install -r requirements-dev.txt torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+python scripts/evaluate_imdb.py --split test --out results/imdb_test.json
+python scripts/evaluate_imdb.py --dataset tweets --limit 2000 --out results/tweets_test_2000.json   # also yelp, amazon
 ```
 
-| Service | URL |
-|---|---|
-| Frontend | http://localhost:8080 |
-| Backend API | http://localhost:4000 |
-| ML Service | http://localhost:8000 |
-| PostgreSQL | localhost:5432 |
+## Training
 
-### Local Development (Without Docker)
+All three models were retrained on four kinds of text, using only each dataset's **train** split. The test sets above were not used for training or for choosing settings, with two caveats: BERT started from an earlier IMDb fine-tune whose training data was not recorded (it may have included the IMDb validation slice used here to pick BERT's threshold), and 123 of the 25,000 IMDb test reviews also appear word for word in the IMDb training sample (Yelp: 1 of 38,000 test texts; Amazon and tweets: none). They were not removed; at 0.5% of IMDb they move its figures by at most about half a point.
+
+| Domain | Source | Training texts | Validation texts |
+|---|---|---:|---:|
+| Film reviews | IMDb train split | 23,000 | 2,000 |
+| Business reviews | Yelp polarity, train split | 25,000 | 2,000 |
+| Product reviews | Amazon polarity, first train shard (title + text) | 25,000 | 2,000 |
+| Tweets | TweetEval sentiment, neutral removed | 14,186 | 1,131 (its validation split) |
+
+Each domain is balanced half positive, half negative. Validation texts are used only to pick settings: `C` for logistic regression and the epoch for the Bi-LSTM and BERT by mean accuracy over the four domains, and each model's decision threshold by mean *balanced* accuracy (the average of the recall on positive and on negative texts) over the four domains. Balanced accuracy keeps the threshold from following how unbalanced a validation split happens to be. [`scripts/tune_thresholds.py`](scripts/tune_thresholds.py) applies that rule to saved validation probabilities.
 
 ```bash
-pip install -r requirements.txt
-cd backend && npm install && cd ..
-
-cd ml_service && uvicorn main:app --host 0.0.0.0 --port 8000 &
-cd backend && npm start &
-npx serve frontend -p 8080
+python scripts/build_training_data.py --out build/training
+python scripts/train_lr.py   --data build/training --out build/candidate
+python scripts/train_lstm.py --data build/training --out build/candidate
+python scripts/train_bert.py --data build/training --out build/candidate --per-domain 25000 --batch-size 32 --epochs 2   # GPU recommended
+python scripts/evaluate_imdb.py --models-root build/candidate --dataset tweets --limit 2000
+# Re-tune thresholds without retraining: save validation probabilities, then pick and install
+python scripts/evaluate_imdb.py --parquet build/training/val.parquet --save-probs build/probs
+python scripts/tune_thresholds.py --data build/training --probs build/probs --install
 ```
 
-### Deployment Topology & Docker
+- The Bi-LSTM trains in PyTorch on packed sequences and is then copied into the same Keras architecture the app loads; the script checks that the app's serving path gives the same output.
+- BERT continues from the earlier IMDb fine-tune (`bert-base-uncased`, 2 epochs, learning rate 5e-5) on all the training texts (up to 2 more epochs, learning rate 2e-5, batch 32, 128 word pieces, keeping the epoch with the best validation score). The data used for that first fine-tune is not recorded.
+- Logistic regression and the Bi-LSTM were trained on a CPU; BERT on a Kaggle GPU.
 
-> ℹ️ **Production vs Local Compose**:
-> - **Verified Production**: The root Dockerfile + supervisord.conf (exposed on port 7860) is the verified production single-container multi-process build powering the live Hugging Face Space.
-> - **Development Template**: docker-compose.yml provides an experimental multi-container development configuration (Frontend :8080, Backend :4000, ML Service :8000, PostgreSQL :5432).
+## Models
 
-### Hugging Face Spaces (Production)
+What can be read from the saved model files in this repository:
 
-Live at **[hardik-25-sentiment-analysis.hf.space](https://hardik-25-sentiment-analysis.hf.space/)** — single Docker container, Supervisor-managed, exposed on port 7860.
+| | Logistic regression | Bi-LSTM | BERT |
+|---|---|---|---|
+| Files | `models_ml/` (20 MB) | `models_lstm/` (26 MB) + `data/tokenizer.pkl`, `data/config.pkl` | `models_bert/tuned/` (438 MB) |
+| Input | Lower-cased, lemmatised words, stop words removed (negations kept) | Lower-cased words, first 300 tokens, 50,000-word vocabulary | WordPiece tokens, first 128 |
+| Architecture | TF-IDF on words and bigrams (400,000 features, `min_df=2`, `max_df=0.9`, sublinear TF) + L2 logistic regression (`C=4`, lbfgs) | Embedding (128-d) → spatial dropout 0.2 → bidirectional LSTM (64 units each way) → dropout 0.5 → sigmoid | `bert-base-uncased` fine-tuned for two classes on IMDb, then on all four domains (see Training) |
+| Parameters | 400,001 | 6,498,945 | 109.5 M |
+| Framework | scikit-learn 1.8 | Trained in PyTorch, saved as a Keras model; served by PyTorch `nn.LSTM` with the same weights | Hugging Face Transformers on PyTorch |
 
-### API Endpoints
+## Architecture
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/api/v1/predict` | Analyze a movie review |
-| `GET` | `/api/v1/health` | System health check |
-| `GET` | `/api/v1/models` | List available models |
-| `GET` | `/api/v1/model_metrics` | Model performance metrics |
-| `GET` | `/api/v1/history/:sessionId` | Prediction history |
+```mermaid
+flowchart LR
+    B[Browser] -->|static files| N[nginx :7860]
+    B -->|/api/*| N
+    N --> G[Express gateway :4000<br/>validation · rate limit · error mapping]
+    G --> M[FastAPI model service :8000]
+    M --> LR[TF-IDF + LR]
+    M --> L[Bi-LSTM]
+    M --> T[BERT]
+```
+
+- **nginx** serves the static frontend and adds security headers. It is the only port exposed.
+- **Express gateway** (`backend/`) is the public API: it validates input (10–5,000 characters), rate-limits each visitor (60 analyses and 300 status or metrics requests per 15 minutes), and turns internal failures into plain messages.
+- **Model service** (`ml_service/`) loads the three models once at startup and runs them. It is reachable only from inside the container.
+- **supervisord** runs all three processes in one container, as a non-root user, so the same image runs locally and on Hugging Face Spaces.
+
+## Run it locally
+
+The model files are stored with Git LFS, so install [Git LFS](https://git-lfs.com/) before cloning.
 
 ```bash
-curl -X POST http://localhost:4000/api/v1/predict \
-  -H "Content-Type: application/json" \
-  -d '{"text": "This movie was absolutely brilliant!", "models": ["lr", "lstm", "bert"]}'
+git clone https://github.com/gautamhardik/opine.git
+cd opine
+git lfs pull
 ```
 
----
+**With Docker** (recommended):
 
-## 🔧 Engineering Decisions
+```bash
+docker compose up --build
+```
 
-**Why FastAPI for the ML service?** Native async support and Pydantic validation fit naturally with a Python ML stack, without a translation layer between the web framework and NumPy/PyTorch/TensorFlow.
+Open <http://localhost:7860>. The models take about 15 seconds to load (measured on a 2-CPU container); `/api/v1/health` returns 200 once they are ready.
 
-**Why a separate Express gateway?** Separating validation, rate limiting, session handling, and persistence from inference keeps the ML service focused purely on prediction and lets either layer scale or be replaced independently.
+**Without Docker** (Python 3.13 and Node 20+):
 
-**Why SQLite + Prisma in production, but PostgreSQL locally?** HF Spaces storage is ephemeral and doesn't include a managed database service, so SQLite gives zero-configuration persistence there. Locally, PostgreSQL exercises the same schema against a real relational database. Prisma's schema stays the same — only the engine changes.
+```bash
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements-dev.txt
+cd ml_service && uvicorn main:app --port 8000          # terminal 1
 
-**Why three models instead of the best one?** The point isn't a leaderboard winner — it's showing *how* different architectures read the same text differently, which is a more honest and more interesting engineering story than reporting a single number.
+cd backend && npm ci && npm start                      # terminal 2, serves the site on :4000
+```
 
-**Why does LR's explainability panel differ from LSTM's and BERT's?** TF-IDF coefficients are a real, faithful measure of feature importance, so LR shows word-level attribution. Bi-LSTM and BERT don't have an equivalently cheap, faithful attribution method by default (raw attention weights are not a validated importance measure), so their panels explain *how* the architecture processes text instead of fabricating word-level scores.
+Open <http://localhost:4000>.
 
-**Why did Bi-LSTM's latency drop from 1500ms+ to ~22ms?** Keras's high-level `.predict()` rebuilds parts of the computation graph on every call. Wrapping the forward pass in `@tf.function(reduce_retracing=True)` and invoking the model directly precompiles a static graph, cutting per-request latency by roughly 50–70x.
+## Tests
 
-**Why Supervisor?** HF Spaces exposes a single port. Supervisor runs Nginx, Express, and FastAPI as three managed processes in one container, each with independent restart and log streams.
+```bash
+pytest                      # model service: API contract, preprocessing, and real-model checks
+cd backend && npm test      # gateway: validation, rate limiting, error mapping
+ruff check .
+```
 
----
+The real-model tests are skipped automatically when the LFS files are not pulled, which is how they run in CI.
 
-## ⚠️ Limitations
+## API
 
-| Limitation | Impact | Mitigation |
+| Method | Path | Description |
 |---|---|---|
-| No GPU on HF Spaces | BERT inference is CPU-bound (~72ms) | Singleton loading + threshold tuned for CPU |
-| SQLite is ephemeral | Data resets on Space restart | Metrics re-seeded at build time; history is session-scoped |
-| Single-container deployment | No horizontal scaling | Service boundaries support splitting later |
-| Binary classification only | No neutral/multi-class | Listed under Future Roadmap |
-| English-only | No multilingual support | Listed under Future Roadmap |
+| `POST` | `/api/v1/predict` | `{"text": "..."}` → each model's label, confidence, latency and reasoning, plus the majority verdict |
+| `GET` | `/api/v1/metrics` | Test-set metrics from `results/` (films, restaurants, products, tweets), parameter counts, file sizes and live median latency |
+| `GET` | `/api/v1/models` | Short description of each model |
+| `GET` | `/api/v1/health` | 200 when the models are loaded, 503 otherwise |
 
----
+The public API always runs all three models. Errors come back as JSON with an `error` message: 400 for invalid input (with `details`) or text with no words the models know, 413 for a body over 32 KB, 429 when the rate limit is hit, and 502/503/504 when the model service fails, is not ready or times out.
 
-## 🔮 Future Roadmap
+```bash
+curl -s http://localhost:7860/api/v1/predict \
+  -H 'content-type: application/json' \
+  -d '{"text": "The acting was wonderful but the plot made no sense at all."}'
+```
 
-| Priority | Feature | Status |
-|---|---|---|
-| 🟢 High | Multilingual sentiment analysis | Planned |
-| 🟢 High | Batch analysis (multiple reviews) | Planned |
-| 🟡 Medium | Additional transformers (RoBERTa, DistilBERT) | Planned |
-| 🟡 Medium | Mobile-responsive layout | Planned |
-| 🔵 Low | Validated token-level attribution (Integrated Gradients) | Research |
-| 🔵 Low | Real-time streaming predictions | Research |
+## Project structure
 
----
+```
+backend/            Express gateway (src/) and its tests (test/)
+ml_service/         FastAPI model service: app/api, app/services, app/utils
+frontend/           Static site: index.html (analyser), inside.html (how it works), self-hosted fonts and three.js
+models_ml/          TF-IDF vectoriser and logistic regression (Git LFS)
+models_lstm/        Bi-LSTM Keras model (Git LFS)
+models_bert/tuned/  Fine-tuned BERT weights, tokenizer and threshold (Git LFS)
+data/               Bi-LSTM tokenizer and config
+results/            Evaluation output: one file per test set; imdb_only_models/ holds the earlier film-only models' results
+scripts/            Training (build_training_data, train_lr, train_lstm, train_bert) and evaluation (evaluate_imdb)
+tests/              Model service tests
+assets/             Screenshots for this README
+Dockerfile          One image: nginx + gateway + model service under supervisord
+```
 
-## 🙏 Acknowledgements
+## Limitations
 
-- [IMDb Large Movie Review Dataset](https://ai.stanford.edu/~amaas/data/sentiment/) — Andrew L. Maas et al., Stanford AI Lab
-- [Hugging Face](https://huggingface.co/) — Transformers library and Spaces hosting
-- [FastAPI](https://fastapi.tiangolo.com/) · [Express.js](https://expressjs.com/) · [Prisma](https://www.prisma.io/)
+- English only. Trained on reviews of films, businesses and products plus tweets; other kinds of text (news, emails, long essays) have not been measured.
+- Binary output: there is no neutral class. A "Split decision" only means the models disagreed, not that the review is neutral.
+- BERT reads the first 128 word pieces of a review.
+- The first BERT fine-tune (IMDb) predates the training scripts in this repository, so what it was trained on is not recorded.
 
----
+## Data and credits
 
-## 📄 License
+- **IMDb Large Movie Review Dataset**: Andrew L. Maas, Raymond E. Daly, Peter T. Pham, Dan Huang, Andrew Y. Ng and Christopher Potts. *Learning Word Vectors for Sentiment Analysis.* ACL 2011. [Dataset page](https://ai.stanford.edu/~amaas/data/sentiment/); test split loaded from [`stanfordnlp/imdb`](https://huggingface.co/datasets/stanfordnlp/imdb).
+- **Yelp and Amazon polarity**: Xiang Zhang, Junbo Zhao and Yann LeCun. *Character-level Convolutional Networks for Text Classification.* NeurIPS 2015. Loaded from [`fancyzhx/yelp_polarity`](https://huggingface.co/datasets/fancyzhx/yelp_polarity) and [`fancyzhx/amazon_polarity`](https://huggingface.co/datasets/fancyzhx/amazon_polarity).
+- **TweetEval sentiment**: Francesco Barbieri, Jose Camacho-Collados, Leonardo Neves and Luis Espinosa-Anke. *TweetEval: Unified Benchmark and Comparative Evaluation for Tweet Classification.* Findings of EMNLP 2020 (data from SemEval-2017 Task 4). Loaded from [`cardiffnlp/tweet_eval`](https://huggingface.co/datasets/cardiffnlp/tweet_eval).
+- **BERT**: `bert-base-uncased` by Google (Apache 2.0), via Hugging Face Transformers.
+- Libraries: scikit-learn, NLTK (stopwords, WordNet), Keras, PyTorch, Hugging Face Transformers and Datasets, FastAPI, Express, nginx, three.js (MIT, for the 3D critics).
+- Fonts (SIL Open Font Licence, self-hosted): Instrument Serif, Inter Tight, Manrope (logo) and JetBrains Mono.
+- None of these datasets is redistributed here; see each dataset page for its terms of use.
 
-Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.
+My own work: the application, the training and fine-tuning of the three models, the training and evaluation scripts and the deployment. BERT's base weights and the libraries above are not.
 
----
+## Author
 
-<div align="center">
+**Hardik Gautam**
 
-### 🎬 The Screening Room
+- GitHub: [@gautamhardik](https://github.com/gautamhardik)
+- Hugging Face: [Hardik-25](https://huggingface.co/Hardik-25)
 
-*Three Critics. One Review. Three Perspectives.*
+## License
 
-**[Live Demo](https://hardik-25-sentiment-analysis.hf.space/)**
-
-If this project was useful or interesting, consider ⭐ starring the repo.
-
-</div>
+MIT. See [LICENSE](LICENSE).

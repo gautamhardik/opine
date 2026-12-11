@@ -1,14 +1,23 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
+const config = require('../config');
 
 const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // Limit each IP to 100 requests per windowMs
-  message: {
-    error: "Too many requests",
-    message: "You have exceeded the 100 requests in 15 mins limit!"
-  },
-  standardHeaders: true,
+  windowMs: config.rateLimit.windowMs,
+  limit: config.rateLimit.max,
+  standardHeaders: 'draft-8',
   legacyHeaders: false,
+  message: {
+    error: 'Too many requests',
+    message: `You can run ${config.rateLimit.max} analyses every 15 minutes. Please wait a little.`,
+  },
 });
 
-module.exports = { apiLimiter };
+const readLimiter = rateLimit({
+  windowMs: config.rateLimit.windowMs,
+  limit: config.rateLimit.readMax,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many requests', message: 'Too many requests. Please wait a little.' },
+});
+
+module.exports = { apiLimiter, readLimiter };

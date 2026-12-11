@@ -1,33 +1,25 @@
 const { z } = require('zod');
+const config = require('../config');
 
-// Validation schema for prediction request
 const predictSchema = z.object({
-  body: z.object({
-    text: z.string().min(10, "Review must be at least 10 characters long").max(5000, "Review is too long"),
-    sessionId: z.string().uuid("Invalid session ID").optional()
-  })
+  text: z
+    .string({ error: 'Review text is required' })
+    .trim()
+    .min(10, 'Review must be at least 10 characters long')
+    .max(config.maxTextChars, `Review must be at most ${config.maxTextChars} characters`),
 });
 
+// Validates req.body and replaces it with the parsed (trimmed, unknown keys dropped) value.
 const validate = (schema) => (req, res, next) => {
-  try {
-    schema.parse({
-      body: req.body,
-      query: req.query,
-      params: req.params
+  const result = schema.safeParse(req.body ?? {});
+  if (!result.success) {
+    return res.status(400).json({
+      error: 'Validation failed',
+      details: result.error.issues.map((e) => ({ path: e.path.join('.'), message: e.message })),
     });
-    next();
-  } catch (err) {
-    if (err instanceof z.ZodError) {
-      return res.status(400).json({
-        error: "Validation failed",
-        details: err.errors.map(e => ({ path: e.path.join('.'), message: e.message }))
-      });
-    }
-    next(err);
   }
+  req.body = result.data;
+  return next();
 };
 
-module.exports = {
-  predictSchema,
-  validate
-};
+module.exports = { predictSchema, validate };

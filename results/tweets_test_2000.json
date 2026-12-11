@@ -1,0 +1,70 @@
+{
+  "dataset": "cardiffnlp/tweet_eval sentiment (SemEval-2017): tweets, neutral ones dropped",
+  "split": "test",
+  "n_reviews": 2000,
+  "sampled": true,
+  "majority_class_accuracy": 0.642,
+  "keras_backend": "torch",
+  "models_root": ".",
+  "models": {
+    "lr": {
+      "n": 2000,
+      "accuracy": 0.808,
+      "precision": 0.7167,
+      "recall": 0.7668,
+      "f1": 0.7409,
+      "confusion": {
+        "tp": 549,
+        "tn": 1067,
+        "fp": 217,
+        "fn": 167
+      },
+      "threshold": 0.49,
+      "probabilities": "saved"
+    },
+    "lstm": {
+      "n": 2000,
+      "accuracy": 0.777,
+      "precision": 0.6638,
+      "recall": 0.764,
+      "f1": 0.7104,
+      "confusion": {
+        "tp": 547,
+        "tn": 1007,
+        "fp": 277,
+        "fn": 169
+      },
+      "threshold": 0.36,
+      "probabilities": "saved"
+    },
+    "bert": {
+      "n": 2000,
+      "accuracy": 0.921,
+      "precision": 0.877,
+      "recall": 0.9064,
+      "f1": 0.8915,
+      "confusion": {
+        "tp": 649,
+        "tn": 1193,
+        "fp": 91,
+        "fn": 67
+      },
+      "threshold": 0.46,
+      "probabilities": "saved"
+    }
+  },
+  "majority_vote": {
+    "n": 2000,
+    "accuracy": 0.8515,
+    "precision": 0.7753,
+    "recall": 0.824,
+    "f1": 0.7989,
+    "confusion": {
+      "tp": 590,
+      "tn": 1113,
+      "fp": 171,
+      "fn": 126
+    }
+  },
+  "all_three_agree": 0.7255
+}
