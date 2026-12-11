@@ -14,7 +14,7 @@
 
 [Live demo](https://hardik-25-opine.hf.space/) · [Results](#results) · [Run it](#run-it-locally) · [API](#api)
 
-<img src="assets/home.jpg" width="860" alt="The opine home page: a review box on a theatre stage under a marquee sign reading Your review, 3 critics, 1 verdict">
+https://github.com/user-attachments/assets/4bc9012f-c8a9-4175-9311-0b382101b039
 
 </div>
 
